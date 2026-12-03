@@ -39,7 +39,7 @@ export function StatusPill({ className }: { className?: string }) {
       role="status"
       aria-live="polite"
       title={s.hint}
-      className={cn("inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-semibold", s.tone, className)}
+      className={cn("inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold", s.tone, className)}
     >
       <s.Icon aria-hidden className={cn("size-4", s.Icon === RefreshCw && "motion-safe:animate-spin")} />
       <span>{s.label}</span>

@@ -16,7 +16,8 @@ export class DuplicateSkuError extends Error {
 }
 
 /** Creates or updates a product and queues it for sync in one IndexedDB transaction. */
-export async function saveProduct(input: ProductInput, id?: string): Promise<Product> {
+/** `image`: undefined keeps the current photo, null removes it, a Blob replaces it. */
+export async function saveProduct(input: ProductInput, id?: string, image?: Blob | null): Promise<Product> {
   return db.transaction("rw", db.products, db.outbox, async () => {
     const clash = await db.products.where("sku").equals(input.sku).first();
     if (clash && clash.id !== id) throw new DuplicateSkuError();
@@ -24,7 +25,8 @@ export async function saveProduct(input: ProductInput, id?: string): Promise<Pro
     const bc = input.barcode ? await db.products.where("barcode").equals(input.barcode).first() : undefined;
     if (bc && bc.id !== id) throw new DuplicateBarcodeError();
     const now = Date.now();
-    const product: Product = { ...input, id: id ?? crypto.randomUUID(), updatedAt: now };
+    const photo = image === undefined ? (id ? (await db.products.get(id))?.image : undefined) : (image ?? undefined);
+    const product: Product = { ...input, id: id ?? crypto.randomUUID(), image: photo, updatedAt: now };
     await db.products.put(product);
     await db.outbox.add({
       transactionId: crypto.randomUUID(),

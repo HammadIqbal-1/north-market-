@@ -5,13 +5,13 @@ import { useEffect, type ReactNode } from "react";
 import { BottomNav } from "@/components/navigation/bottom-nav";
 import { Sidebar } from "@/components/navigation/sidebar";
 import { StatusPill } from "@/components/sync/status-pill";
-import { seedDevData } from "@/db/seed";
+import { seedDevData, seedHistory } from "@/db/seed";
 import { useSession } from "@/features/auth/session";
 import { WarehouseSwitcher } from "./warehouse-switcher";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { role, name } = useSession();
-  useEffect(() => void seedDevData(), []);
+  useEffect(() => void seedDevData().then(seedHistory), []);
 
   return (
     <div className="flex min-h-dvh">

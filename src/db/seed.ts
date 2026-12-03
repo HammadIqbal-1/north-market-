@@ -42,3 +42,28 @@ export async function seedDevData() {
     );
   });
 }
+
+/**
+ * Dev only: two weeks of past stock in/out so the dashboard charts have something to draw.
+ * Every "in" is matched by a later "out" of the same size, so balances stay equal to the ledger.
+ */
+export async function seedHistory() {
+  if (process.env.NODE_ENV === "production") return;
+  await db.transaction("rw", db.movements, db.products, db.meta, async () => {
+    if (await db.meta.get("seed:history") || !(await db.products.get("p-1"))) return;
+    const now = Date.now();
+    const rows = PRODUCTS.flatMap((_, i) => ["wh-1", "wh-2"].flatMap((warehouseId, w) => [0, 1, 2].flatMap((k) => {
+      const inDay = 12 - ((i * 3 + w * 5 + k * 4) % 9); // 4..12 days ago
+      const outDay = inDay - 1 - ((i + k) % 3);
+      const qty = 2 + ((i + k * 3 + w) % 6);
+      const at = (day: number) => now - day * 86_400_000 - ((i * 37 + k * 11) % 600) * 60_000;
+      const base = { productId: `p-${i + 1}`, warehouseId, userId: "seed", sync: "synced" as const };
+      return [
+        { ...base, transactionId: `seed-${i}-${w}-${k}-in`, type: "stock_in" as const, quantityDelta: qty, clientCreatedAt: at(inDay) },
+        { ...base, transactionId: `seed-${i}-${w}-${k}-out`, type: "stock_out" as const, quantityDelta: -qty, reference: "S-SEED", clientCreatedAt: at(outDay) },
+      ];
+    })));
+    await db.movements.bulkPut(rows);
+    await db.meta.put({ key: "seed:history", value: true });
+  });
+}

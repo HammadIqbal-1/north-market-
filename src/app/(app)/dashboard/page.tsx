@@ -1,77 +1,114 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
+import Link from "next/link";
+import { BarList, Columns, Donut } from "@/components/charts/charts";
 import { RecentMovements } from "@/components/inventory/recent-movements";
+import { ProductThumb } from "@/components/products/product-thumb";
 import { db } from "@/db/local-db";
-import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
+import { buildDashboard } from "@/features/inventory/dashboard";
+import { formatMoney, formatTotal } from "@/lib/format";
+import type { ReactNode } from "react";
+
+const DAYS = 14;
+
+function Card({ title, action, className = "", children }: { title: string; action?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className={`min-w-0 rounded-lg border border-border bg-surface p-4 md:p-6 ${className}`}>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-lg font-bold">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export default function Dashboard() {
-  const { warehouses, active } = useActiveWarehouse();
-  const data = useLiveQuery(async () => {
-    const [products, stock] = await Promise.all([db.products.filter((p) => p.active).toArray(), db.stock.toArray()]);
-    const totals = new Map<string, number>();
-    const perWarehouse = new Map<string, number>();
-    for (const s of stock) {
-      totals.set(s.productId, (totals.get(s.productId) ?? 0) + s.quantity);
-      perWarehouse.set(s.warehouseId, (perWarehouse.get(s.warehouseId) ?? 0) + s.quantity);
-    }
-    return {
-      skus: products.length,
-      units: [...totals.values()].reduce((a, b) => a + b, 0),
-      low: products.filter((p) => (totals.get(p.id) ?? 0) <= p.reorderLevel).length,
-      perWarehouse,
-    };
+  const d = useLiveQuery(async () => {
+    const since = Date.now() - DAYS * 86_400_000;
+    const [products, stock, warehouses, movements] = await Promise.all([
+      db.products.toArray(), db.stock.toArray(), db.warehouses.toArray(), db.movements.where("clientCreatedAt").above(since).toArray(),
+    ]);
+    return buildDashboard(products, stock, warehouses, movements, Date.now(), DAYS);
   }, []);
-  const max = Math.max(1, ...(data?.perWarehouse.values() ?? [1]));
+
+  if (!d) return <p className="text-muted">Loading…</p>;
+  const margin = d.retail > 0 ? Math.round(((d.retail - d.cost) / d.retail) * 100) : 0;
+  const busy = d.daily.some((x) => x.in || x.out);
+  const kpis = [
+    { label: "Stock value", value: formatTotal(d.cost), note: "At purchase cost" },
+    { label: "Retail value", value: formatTotal(d.retail), note: `${margin}% margin if all sold` },
+    { label: "Units in stock", value: d.units.toLocaleString(), note: `${d.products} products` },
+    { label: "Needs attention", value: String(d.low.length), note: d.out ? `${d.out} out of stock` : "Nothing out of stock", warn: d.low.length > 0 },
+  ];
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-6xl">
       <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Dashboard</h1>
-      <p className="mt-1 text-muted">
-        {active ? `Working in ${active.name}. Figures come from this device and update as you work.` : "Add a warehouse to get started."}
-      </p>
+      <p className="mt-1 text-muted">Both warehouses together. Figures come from this device and update as you work.</p>
 
-      <dl className="mt-6 grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-surface">
-        {[
-          ["Products", data?.skus],
-          ["Units in stock", data?.units],
-          ["Low stock", data?.low],
-        ].map(([label, value]) => (
-          <div key={label as string} className="p-4 md:p-6">
-            <dt className="text-sm text-muted">{label}</dt>
-            <dd className={`mt-1 text-3xl font-extrabold tabular-nums md:text-5xl ${label === "Low stock" && (value as number) > 0 ? "text-maple" : ""}`}>
-              {value ?? "–"}
-            </dd>
+      <dl className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 md:gap-4">
+        {kpis.map((k) => (
+          <div key={k.label} className="rounded-lg border border-border bg-surface p-4 md:p-5">
+            <dt className="text-sm text-muted">{k.label}</dt>
+            <dd className={`mt-1 truncate text-2xl font-extrabold tabular-nums md:text-3xl ${k.warn ? "text-maple" : ""}`}>{k.value}</dd>
+            <dd className="mt-1 text-sm text-muted">{k.note}</dd>
           </div>
         ))}
       </dl>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section aria-labelledby="by-wh" className="rounded-lg border border-border bg-surface p-4 md:p-6">
-          <h2 id="by-wh" className="text-lg font-bold">Stock by warehouse</h2>
-          <ul className="mt-4 space-y-4">
-            {warehouses.map((w) => {
-              const units = data?.perWarehouse.get(w.id) ?? 0;
-              return (
-                <li key={w.id}>
-                  <div className="flex justify-between text-sm font-medium">
-                    <span>{w.name}</span>
-                    <span className="tabular-nums">{units} units</span>
-                  </div>
-                  <div className="mt-1.5 h-2 rounded-full bg-sand">
-                    <div className="h-full rounded-full bg-ink" style={{ width: `${(units / max) * 100}%` }} />
-                  </div>
-                </li>
-              );
-            })}
-            {warehouses.length === 0 && <li className="text-muted">No warehouses on this device yet.</li>}
-          </ul>
-        </section>
+      <div className="mt-4 grid gap-4 lg:grid-cols-3 md:gap-6">
+        <Card title={`Stock in and out, last ${DAYS} days`} className="lg:col-span-2">
+          {busy ? (
+            <Columns data={d.daily.map((x) => ({ day: x.day, a: x.in, b: x.out }))} aLabel="Stock in" bLabel="Stock out" />
+          ) : (
+            <p className="text-muted">No stock in or out in the last {DAYS} days. Bills and stock changes will show up here.</p>
+          )}
+        </Card>
+        <Card title="Value by category">
+          {d.byCategory.length ? <Donut parts={d.byCategory} /> : <p className="text-muted">Add stock to see how value splits.</p>}
+        </Card>
 
-        <section aria-labelledby="recent" className="rounded-lg border border-border bg-surface p-4 md:p-6">
-          <h2 id="recent" className="text-lg font-bold">Recent movements</h2>
-          <div className="mt-2"><RecentMovements limit={6} /></div>
-        </section>
+        <Card title="Value by warehouse">
+          <BarList items={d.byWarehouse.map((w) => ({ key: w.warehouse.id, label: w.warehouse.name, sub: `${w.units} units`, value: w.cost, text: formatTotal(w.cost) }))} />
+          {d.byWarehouse.length === 0 && <p className="text-muted">No warehouses on this device yet.</p>}
+        </Card>
+        <Card title="Most valuable stock" className="lg:col-span-2" action={<Link href="/inventory" className="text-sm font-semibold underline">Open inventory</Link>}>
+          {d.top.length ? (
+            <BarList items={d.top.map((r) => ({
+              key: r.product.id, label: r.product.name, sub: `${r.units} × ${formatMoney(r.product.purchasePrice)}`, value: r.cost, text: formatTotal(r.cost),
+              lead: <ProductThumb product={r.product} className="size-11 text-sm" />,
+            }))} />
+          ) : <p className="text-muted">No products yet.</p>}
+        </Card>
+
+        <Card title="Restock soon" className="lg:col-span-2" action={d.low.length > 0 && <Link href="/inventory" className="text-sm font-semibold underline">Open inventory</Link>}>
+          {d.low.length === 0 ? (
+            <p className="text-muted">Every product is above its low-stock level.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {d.low.slice(0, 5).map((r) => (
+                <li key={r.product.id}>
+                  <Link href={`/products/${r.product.id}`} className="flex min-h-14 items-center gap-3 py-2.5">
+                    <ProductThumb product={r.product} className="size-11 text-sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{r.product.name}</span>
+                      <span className="block text-sm text-muted">Restock at {r.product.reorderLevel} or fewer</span>
+                    </span>
+                    <span className="text-right">
+                      <span className="block text-xl font-extrabold tabular-nums">{r.units}</span>
+                      <span className={`block text-sm font-medium ${r.units === 0 ? "text-terracotta" : "text-maple"}`}>{r.units === 0 ? "Out of stock" : "Low"}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card title="Recent movements" action={<Link href="/inventory/movements" className="text-sm font-semibold underline">See all</Link>}>
+          <RecentMovements limit={5} />
+        </Card>
       </div>
     </div>
   );

@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Camera } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { Camera, ImagePlus } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { ProductThumb } from "@/components/products/product-thumb";
 import { CameraScanner, useCameraSupported } from "@/components/scan/camera-scanner";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { DuplicateBarcodeError, DuplicateSkuError, newUniqueBarcode, saveProduct } from "@/db/repositories/products";
+import { shrinkImage } from "@/lib/image";
 import { productSchema } from "@/lib/validation/product";
 import { z } from "zod";
 import type { Product } from "@/types/inventory";
@@ -21,6 +23,20 @@ export function ProductForm({ product, readOnly = false, categories = [] }: { pr
   const [barcode, setBarcode] = useState(product?.barcode ?? "");
   const [camera, setCamera] = useState(false);
   const cameraSupported = useCameraSupported();
+  // undefined = keep what is saved, null = remove, otherwise the newly picked photo.
+  const [photo, setPhoto] = useState<{ blob: Blob | null; at: number } | undefined>();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const shown = photo ? photo.blob : product?.image;
+
+  async function pick(file?: File) {
+    if (!file) return;
+    try {
+      setPhoto({ blob: await shrinkImage(file), at: Date.now() });
+      setSaved(false);
+    } catch {
+      setErrors({ form: "Couldn't read that photo. Try a different one." });
+    }
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -37,7 +53,7 @@ export function ProductForm({ product, readOnly = false, categories = [] }: { pr
     setErrors({});
     setSaving(true);
     try {
-      const saved = await saveProduct(parsed.data, product?.id);
+      const saved = await saveProduct(parsed.data, product?.id, photo?.blob);
       if (product) setSaved(true);
       else router.replace(`/products/${saved.id}`);
     } catch (err) {
@@ -50,6 +66,16 @@ export function ProductForm({ product, readOnly = false, categories = [] }: { pr
   const common = { readOnly, onChange: () => setSaved(false) };
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4 rounded-lg border border-border bg-surface p-4 md:p-6">
+      <div className="flex items-center gap-4">
+        <ProductThumb product={{ id: product?.id ?? "new", name: product?.name || "New", image: shown ?? undefined, updatedAt: photo?.at ?? product?.updatedAt ?? 0 }} className="size-24 text-3xl" />
+        {!readOnly && (
+          <div className="flex flex-wrap gap-2">
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+            <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()}><ImagePlus aria-hidden className="size-5" />{shown ? "Change photo" : "Add photo"}</Button>
+            {shown && <Button type="button" variant="secondary" onClick={() => { setPhoto({ blob: null, at: Date.now() }); setSaved(false); }}>Remove</Button>}
+          </div>
+        )}
+      </div>
       <div className="grid gap-4 md:grid-cols-2">
         <TextField label="Product name" name="name" defaultValue={product?.name} error={errors.name} autoComplete="off" className="md:col-span-2" {...common} />
         <TextField label="SKU" name="sku" defaultValue={product?.sku} error={errors.sku} autoComplete="off" {...common} />

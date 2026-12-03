@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { useState } from "react";
+import { ProductThumb } from "@/components/products/product-thumb";
 import { ButtonLink } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field";
 import { useSession } from "@/features/auth/session";
@@ -59,9 +60,9 @@ export default function Products() {
               {products.map((p) => (
                 <tr key={p.id} className="hover:bg-sand/50">
                   <td className="p-0">
-                    <Link href={`/products/${p.id}`} className="block p-3">
-                      <span className="font-semibold">{p.name}</span>
-                      <span className="block text-sm text-muted">{p.sku}</span>
+                    <Link href={`/products/${p.id}`} className="flex items-center gap-3 p-3">
+                      <ProductThumb product={p} className="size-11 text-sm" />
+                      <span><span className="font-semibold">{p.name}</span><span className="block text-sm text-muted">{p.sku}</span></span>
                     </Link>
                   </td>
                   <td className="p-3">{p.category}</td>
@@ -77,8 +78,9 @@ export default function Products() {
           <ul className="mt-5 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface md:hidden">
             {products.map((p) => (
               <li key={p.id}>
-                <Link href={`/products/${p.id}`} className="flex min-h-16 items-center justify-between gap-3 p-4">
-                  <span className="min-w-0">
+                <Link href={`/products/${p.id}`} className="flex min-h-16 items-center gap-3 p-4">
+                  <ProductThumb product={p} className="size-14 text-lg" />
+                  <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{p.name}</span>
                     <span className="block text-sm text-muted">{p.sku} · {p.category}</span>
                     <Status active={p.active} low={p.total <= p.reorderLevel} />

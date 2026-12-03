@@ -19,6 +19,8 @@ export interface Product {
   sellingPrice: number;
   reorderLevel: number;
   active: boolean;
+  /** Small JPEG (≤480 px) kept on the device. ponytail: uploaded to the server once the backend exists. */
+  image?: Blob;
   updatedAt: number;
 }
 
