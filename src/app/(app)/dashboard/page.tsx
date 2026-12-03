@@ -2,15 +2,18 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { BarList, Columns, Donut } from "@/components/charts/charts";
 import { RecentMovements } from "@/components/inventory/recent-movements";
 import { ProductThumb } from "@/components/products/product-thumb";
 import { db } from "@/db/local-db";
 import { buildDashboard } from "@/features/inventory/dashboard";
+import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
 import { formatMoney, formatTotal } from "@/lib/format";
 import type { ReactNode } from "react";
 
-const DAYS = 14;
+const RANGES = [7, 14, 30] as const;
 
 function Card({ title, action, className = "", children }: { title: string; action?: ReactNode; className?: string; children: ReactNode }) {
   return (
@@ -25,13 +28,16 @@ function Card({ title, action, className = "", children }: { title: string; acti
 }
 
 export default function Dashboard() {
+  const router = useRouter();
+  const { select } = useActiveWarehouse();
+  const [days, setDays] = useState<(typeof RANGES)[number]>(14);
   const d = useLiveQuery(async () => {
-    const since = Date.now() - DAYS * 86_400_000;
+    const since = Date.now() - days * 86_400_000;
     const [products, stock, warehouses, movements] = await Promise.all([
       db.products.toArray(), db.stock.toArray(), db.warehouses.toArray(), db.movements.where("clientCreatedAt").above(since).toArray(),
     ]);
-    return buildDashboard(products, stock, warehouses, movements, Date.now(), DAYS);
-  }, []);
+    return buildDashboard(products, stock, warehouses, movements, Date.now(), days);
+  }, [days]);
 
   if (!d) return <p className="text-muted">Loading…</p>;
   const margin = d.retail > 0 ? Math.round(((d.retail - d.cost) / d.retail) * 100) : 0;
@@ -59,11 +65,17 @@ export default function Dashboard() {
       </dl>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3 md:gap-6">
-        <Card title={`Stock in and out, last ${DAYS} days`} className="lg:col-span-2">
+        <Card title={`Stock in and out, last ${days} days`} className="lg:col-span-2" action={
+          <div role="group" aria-label="Time range" className="flex gap-1 rounded-lg bg-sand p-1">
+            {RANGES.map((r) => (
+              <button key={r} type="button" aria-pressed={days === r} onClick={() => setDays(r)} className={`h-9 rounded-md px-3 text-sm font-semibold ${days === r ? "bg-ink text-sand" : "text-ink/70"}`}>{r}d</button>
+            ))}
+          </div>
+        }>
           {busy ? (
             <Columns data={d.daily.map((x) => ({ day: x.day, a: x.in, b: x.out }))} aLabel="Stock in" bLabel="Stock out" />
           ) : (
-            <p className="text-muted">No stock in or out in the last {DAYS} days. Bills and stock changes will show up here.</p>
+            <p className="text-muted">No stock in or out in the last {days} days. Bills and stock changes will show up here.</p>
           )}
         </Card>
         <Card title="Value by category">
@@ -71,13 +83,13 @@ export default function Dashboard() {
         </Card>
 
         <Card title="Value by warehouse">
-          <BarList items={d.byWarehouse.map((w) => ({ key: w.warehouse.id, label: w.warehouse.name, sub: `${w.units} units`, value: w.cost, text: formatTotal(w.cost) }))} />
+          <BarList items={d.byWarehouse.map((w) => ({ key: w.warehouse.id, label: w.warehouse.name, sub: `${w.units} units`, value: w.cost, text: formatTotal(w.cost), hint: `Switch to ${w.warehouse.name} and open its inventory`, onClick: () => { select(w.warehouse.id); router.push("/inventory"); } }))} />
           {d.byWarehouse.length === 0 && <p className="text-muted">No warehouses on this device yet.</p>}
         </Card>
         <Card title="Most valuable stock" className="lg:col-span-2" action={<Link href="/inventory" className="text-sm font-semibold underline">Open inventory</Link>}>
           {d.top.length ? (
             <BarList items={d.top.map((r) => ({
-              key: r.product.id, label: r.product.name, sub: `${r.units} × ${formatMoney(r.product.purchasePrice)}`, value: r.cost, text: formatTotal(r.cost),
+              key: r.product.id, label: r.product.name, sub: `${r.units} × ${formatMoney(r.product.purchasePrice)}`, value: r.cost, text: formatTotal(r.cost), href: `/products/${r.product.id}`,
               lead: <ProductThumb product={r.product} className="size-11 text-sm" />,
             }))} />
           ) : <p className="text-muted">No products yet.</p>}
