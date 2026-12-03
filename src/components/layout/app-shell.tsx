@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, type ReactNode } from "react";
 import { BottomNav } from "@/components/navigation/bottom-nav";
 import { Sidebar } from "@/components/navigation/sidebar";
 import { StatusPill } from "@/components/sync/status-pill";
@@ -11,12 +12,20 @@ import { WarehouseSwitcher } from "./warehouse-switcher";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { role, name } = useSession();
-  useEffect(() => void seedDevData().then(seedHistory), []);
+  useEffect(() => {
+    void seedDevData().then(seedHistory);
+  }, []);
+  // Desktop scrolls this pane, not the page, so a new screen must start at the top itself.
+  const pane = useRef<HTMLElement>(null);
+  const path = usePathname();
+  useEffect(() => {
+    pane.current?.scrollTo(0, 0);
+  }, [path]);
 
   return (
-    <div className="flex min-h-dvh">
+    <div className="flex min-h-dvh md:h-dvh md:overflow-hidden print:h-auto print:overflow-visible">
       <Sidebar role={role} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col md:min-h-0">
         <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-background/95 px-4 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-none md:px-8">
           <Image src="/brand/north-app-icon.svg" alt="North Smart Houses" width={36} height={36} className="size-9 rounded-lg md:hidden" />
           <WarehouseSwitcher />
@@ -25,7 +34,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="hidden text-sm font-medium text-muted lg:block">{name}</span>
           </div>
         </header>
-        <main id="main" className="flex-1 px-4 py-6 pb-28 md:px-8 md:pb-10">{children}</main>
+        <main ref={pane} id="main" className="flex-1 px-4 md:overflow-y-auto print:overflow-visible py-6 pb-28 md:px-8 md:pb-10">{children}</main>
       </div>
       <BottomNav role={role} />
     </div>
