@@ -74,6 +74,40 @@ export interface Bill {
   sync: SyncState;
 }
 
+export type TransferStatus = "draft" | "dispatched" | "received" | "cancelled";
+
+export interface TransferLine {
+  productId: string;
+  name: string;
+  sku: string;
+  quantity: number;
+}
+
+export interface Transfer {
+  id: string;
+  number: string;
+  sourceId: string;
+  destinationId: string;
+  lines: TransferLine[];
+  status: TransferStatus;
+  createdBy: string;
+  createdAt: number;
+  dispatchedBy?: string;
+  dispatchedAt?: number;
+  receivedBy?: string;
+  receivedAt?: number;
+  cancelledAt?: number;
+  /** State of the latest queued command, not of the transfer's business status. */
+  sync: SyncState;
+}
+
+/** Each transfer step is its own idempotent command, so dispatch/receive can never apply twice. */
+export interface TransferCommand {
+  action: "create" | "dispatch" | "receive" | "cancel";
+  transfer: Transfer;
+  at: number;
+}
+
 /** Durable outbox: written in the same IndexedDB transaction as the change it describes. */
 export type OutboxItem = {
   transactionId: string;
@@ -82,4 +116,4 @@ export type OutboxItem = {
   nextAttemptAt: number;
   lastError?: string;
   createdAt: number;
-} & ({ kind: "movement"; payload: StockMovement } | { kind: "product"; payload: Product } | { kind: "bill"; payload: Bill });
+} & ({ kind: "movement"; payload: StockMovement } | { kind: "product"; payload: Product } | { kind: "bill"; payload: Bill } | { kind: "transfer"; payload: TransferCommand });

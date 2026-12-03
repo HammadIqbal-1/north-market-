@@ -12,10 +12,13 @@ import type { ProductRow } from "@/features/products/use-products";
 import type { MovementType } from "@/types/inventory";
 
 type Op = Extract<MovementType, "stock_in" | "stock_out" | "adjustment">;
+export type { Op };
 const OPS: Op[] = ["stock_in", "stock_out", "adjustment"];
 
 interface Props {
   product: ProductRow | null;
+  /** Which operation opens first. */
+  initialOp?: Op;
   warehouse: { id: string; name: string };
   userId: string;
   onClose: () => void;
@@ -23,7 +26,7 @@ interface Props {
 }
 
 /** Native <dialog>: modal, focus-trapped, Esc to close. Bottom sheet on mobile. */
-export function StockDialog({ product, warehouse, userId, onClose, onSaved }: Props) {
+export function StockDialog({ product, initialOp, warehouse, userId, onClose, onSaved }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -39,13 +42,13 @@ export function StockDialog({ product, warehouse, userId, onClose, onSaved }: Pr
       aria-label="Record stock change"
       className="mt-auto mb-0 w-full max-w-none rounded-t-2xl bg-background p-0 text-foreground backdrop:bg-ink/50 md:m-auto md:w-[32rem] md:rounded-2xl"
     >
-      {product && <Form key={product.id} product={product} warehouse={warehouse} userId={userId} onClose={onClose} onSaved={onSaved} />}
+      {product && <Form key={`${product.id}-${initialOp}`} product={product} initialOp={initialOp ?? "stock_in"} warehouse={warehouse} userId={userId} onClose={onClose} onSaved={onSaved} />}
     </dialog>
   );
 }
 
-function Form({ product, warehouse, userId, onClose, onSaved }: Omit<Props, "product"> & { product: ProductRow }) {
-  const [op, setOp] = useState<Op>("stock_in");
+function Form({ product, initialOp, warehouse, userId, onClose, onSaved }: Omit<Props, "product" | "initialOp"> & { product: ProductRow; initialOp: Op }) {
+  const [op, setOp] = useState<Op>(initialOp);
   const [quantity, setQuantity] = useState("");
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<Partial<Record<"quantity" | "reason" | "form", string>>>({});

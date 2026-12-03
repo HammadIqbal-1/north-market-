@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable, type Table } from "dexie";
-import type { Bill, OutboxItem, Product, StockBalance, StockMovement, Warehouse } from "@/types/inventory";
+import type { Bill, OutboxItem, Product, StockBalance, StockMovement, Transfer, Warehouse } from "@/types/inventory";
 
 class LocalDB extends Dexie {
   products!: EntityTable<Product, "id">;
@@ -8,6 +8,7 @@ class LocalDB extends Dexie {
   movements!: EntityTable<StockMovement, "transactionId">;
   outbox!: EntityTable<OutboxItem, "transactionId">;
   bills!: EntityTable<Bill, "id">;
+  transfers!: EntityTable<Transfer, "id">;
   meta!: EntityTable<{ key: string; value: unknown }, "key">;
 
   constructor() {
@@ -27,6 +28,8 @@ class LocalDB extends Dexie {
     });
     // v3: sales and purchase bills.
     this.version(3).stores({ bills: "id, billNo, [kind+clientCreatedAt], warehouseId, sync" });
+    // v4: warehouse transfers.
+    this.version(4).stores({ transfers: "id, number, status, sourceId, destinationId, createdAt" });
   }
 }
 

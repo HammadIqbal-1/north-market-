@@ -1,13 +1,14 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { Minus, Plus, Printer, Trash2 } from "lucide-react";
+import { Printer, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Receipt } from "@/components/billing/receipt";
 import { CameraScanner, useCameraSupported } from "@/components/scan/camera-scanner";
 import { ScanInput } from "@/components/scan/scan-input";
 import { SyncBadge } from "@/components/sync/sync-badge";
 import { Button } from "@/components/ui/button";
+import { QtyStepper } from "@/components/ui/qty-stepper";
 import { db } from "@/db/local-db";
 import { recordBill } from "@/db/repositories/bills";
 import { InsufficientStockError } from "@/db/repositories/movements";
@@ -115,15 +116,7 @@ export function BillScreen({ kind }: { kind: BillKind }) {
                     <span className="block text-sm text-muted">{l.p.sku} · {formatMoney(l.price)}</span>
                     {short(l) && <span role="alert" className="block text-sm font-medium text-maple">Only {l.p.inWarehouse} in stock here</span>}
                   </span>
-                  <div className="flex items-center">
-                    <Button type="button" variant="secondary" aria-label={`Remove one ${l.p.name}`} onClick={() => setQty(l.productId, l.qty - 1)} className="size-11 px-0"><Minus aria-hidden className="size-4" /></Button>
-                    <input
-                      aria-label={`Quantity of ${l.p.name}`} inputMode="numeric" value={l.qty} onFocus={(e) => e.target.select()}
-                      onChange={(e) => { const n = parseInt(e.target.value, 10); if (n > 0) setQty(l.productId, n); }}
-                      className="h-11 w-14 bg-transparent text-center text-lg font-extrabold tabular-nums"
-                    />
-                    <Button type="button" variant="secondary" aria-label={`Add one ${l.p.name}`} onClick={() => setQty(l.productId, l.qty + 1)} className="size-11 px-0"><Plus aria-hidden className="size-4" /></Button>
-                  </div>
+                  <QtyStepper label={l.p.name} value={l.qty} onChange={(n) => setQty(l.productId, n)} />
                   <span className="w-20 text-right font-semibold tabular-nums">{formatMoney(l.qty * l.price)}</span>
                   <Button type="button" variant="secondary" aria-label={`Remove ${l.p.name} from bill`} onClick={() => setQty(l.productId, 0)} className="size-11 px-0"><Trash2 aria-hidden className="size-4" /></Button>
                 </li>

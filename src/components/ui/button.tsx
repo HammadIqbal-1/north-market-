@@ -12,7 +12,7 @@ const button = cva(
         secondary: "border border-border bg-surface text-ink hover:bg-sand",
         danger: "bg-maple text-white hover:bg-maple/90",
       },
-      size: { md: "h-11 px-4 text-[15px]", lg: "h-12 px-5 text-base" },
+      size: { sm: "h-9 px-3 text-sm", md: "h-11 px-4 text-[15px]", lg: "h-12 px-5 text-base" },
     },
     defaultVariants: { variant: "primary", size: "md" },
   },

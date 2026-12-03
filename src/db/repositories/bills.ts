@@ -1,6 +1,7 @@
 import { db } from "@/db/local-db";
 import type { Bill, BillKind } from "@/types/inventory";
 import { applyMovement, InsufficientStockError } from "./movements";
+import { nextSeq } from "./numbering";
 
 export interface BillInput {
   kind: BillKind;
@@ -27,9 +28,7 @@ export async function recordBill({ kind, warehouse, lines, userId }: BillInput):
     });
 
     // ponytail: bill numbers are unique per device+warehouse; the server may renumber. IDs (UUID) are the real key.
-    const seqKey = `seq:${kind}:${warehouse.id}`;
-    const seq = (((await db.meta.get(seqKey))?.value as number | undefined) ?? 0) + 1;
-    await db.meta.put({ key: seqKey, value: seq });
+    const seq = await nextSeq(`seq:${kind}:${warehouse.id}`);
     const billNo = `${kind === "sale" ? "S" : "P"}-${warehouse.code}-${String(seq).padStart(4, "0")}`;
 
     for (const l of billLines) {
