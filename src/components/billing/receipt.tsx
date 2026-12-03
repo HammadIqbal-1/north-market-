@@ -1,34 +1,58 @@
 import Image from "next/image";
-import { SyncBadge } from "@/components/sync/sync-badge";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { code128Modules } from "@/lib/code128";
+import { formatDate, formatMoney, formatTime } from "@/lib/format";
 import type { Bill } from "@/types/inventory";
 
-/** On screen it's a card; when printing, only #receipt is shown (see globals.css) at 80 mm receipt width. */
-export function Receipt({ bill, warehouseName, servedBy }: { bill: Bill; warehouseName?: string; servedBy: string }) {
+const rule = "border-t border-dashed border-black/50";
+
+/** Scannable bill number. 10 empty modules on each side are the quiet zone scanners need. */
+function BillBarcode({ text }: { text: string }) {
+  const m = "0".repeat(10) + code128Modules(text) + "0".repeat(10);
   return (
-    <article id="receipt" className="mx-auto w-full max-w-[80mm] rounded-lg border border-border bg-white p-5 text-sm text-black">
-      <Image src="/brand/north-primary.svg" alt="North Smart Houses" width={536} height={208} className="mx-auto h-auto w-40" />
-      <p className="mt-2 text-center font-semibold">{bill.kind === "sale" ? "Sales receipt" : "Purchase receipt"}</p>
-      <dl className="mt-3 space-y-0.5 text-xs">
-        {[["Bill no.", bill.billNo], ["Date", formatDateTime(bill.clientCreatedAt)], ["Warehouse", warehouseName ?? "—"], ["Served by", servedBy]].map(([k, v]) => (
-          <div key={k} className="flex justify-between gap-2"><dt>{k}</dt><dd className="font-medium">{v}</dd></div>
+    <svg viewBox={`0 0 ${m.length} 40`} preserveAspectRatio="none" shapeRendering="crispEdges" role="img" aria-label={`Barcode for ${text}`} className="h-14 w-full">
+      {[...m].map((b, i) => b === "1" && <rect key={i} x={i} y={0} width={1} height={40} />)}
+    </svg>
+  );
+}
+
+/**
+ * 80 mm till slip. On screen it is a paper-like card; when printing, only #receipt is shown (see globals.css).
+ * ponytail: shop address, phone and tax number are not in the specs yet; add them under the stamp once the client supplies them.
+ */
+export function Receipt({ bill, servedBy }: { bill: Bill; servedBy: string }) {
+  const sale = bill.kind === "sale";
+  return (
+    <article id="receipt" className="mx-auto w-full max-w-[22rem] rounded-lg border border-border bg-white px-5 py-6 text-[13px] leading-snug text-black shadow-sm print:shadow-none">
+      <Image src="/brand/north-stamp-black.svg" alt="North Smart Houses — Retail, Wholesale, Canada" width={600} height={600} priority className="mx-auto size-24" />
+
+      <div className="mt-3 text-center">
+        <p className="text-[11px] tracking-widest uppercase">{sale ? "Sales receipt" : "Purchase receipt"}</p>
+        <p className="text-2xl font-extrabold tracking-tight tabular-nums">{bill.billNo}</p>
+        <p className="mt-1 text-[11px]">{formatDate(bill.clientCreatedAt)} · {formatTime(bill.clientCreatedAt)}</p>
+        <p className="text-[11px] text-black/70">Served by {servedBy}</p>
+      </div>
+
+      <ul className={`mt-3 space-y-2 pt-3 ${rule}`}>
+        {bill.lines.map((l) => (
+          <li key={l.productId}>
+            <p className="font-semibold">{l.name}</p>
+            <p className="flex justify-between gap-2 text-[11px] tabular-nums">
+              <span>{l.quantity} × {formatMoney(l.unitPrice)} <span className="text-black/60">· {l.sku}</span></span>
+              <span className="font-semibold">{formatMoney(l.quantity * l.unitPrice)}</span>
+            </p>
+          </li>
         ))}
-      </dl>
-      <table className="mt-3 w-full border-y border-black/30 text-xs">
-        <thead><tr className="text-left"><th className="py-1.5 font-semibold">Item</th><th className="py-1.5 text-right font-semibold">Qty</th><th className="py-1.5 text-right font-semibold">Amount</th></tr></thead>
-        <tbody>
-          {bill.lines.map((l) => (
-            <tr key={l.productId} className="align-top">
-              <td className="py-1">{l.name}<span className="block text-black/60">{l.sku} · {formatMoney(l.unitPrice)}</span></td>
-              <td className="py-1 text-right tabular-nums">{l.quantity}</td>
-              <td className="py-1 text-right tabular-nums">{formatMoney(l.quantity * l.unitPrice)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="mt-2 flex justify-between text-base font-extrabold"><span>Total</span><span className="tabular-nums">{formatMoney(bill.total)}</span></p>
-      <p className="mt-3 text-center text-xs">Thank you.</p>
-      <p className="mt-2 text-center print:hidden"><SyncBadge state={bill.sync} /></p>
+      </ul>
+
+      <p className="mt-3 flex items-baseline justify-between border-t-2 border-black pt-2 text-2xl font-extrabold tracking-tight">
+        <span>Total</span><span className="tabular-nums">{formatMoney(bill.total)}</span>
+      </p>
+
+      <div className="mt-4">
+        <BillBarcode text={bill.billNo} />
+        <p className="mt-1 text-center text-[11px] tracking-[0.2em] tabular-nums">{bill.billNo}</p>
+      </div>
+      <p className="mt-3 text-center text-[11px]">{sale ? "Thank you for shopping with North Smart Houses." : "Stock received into this warehouse."}</p>
     </article>
   );
 }

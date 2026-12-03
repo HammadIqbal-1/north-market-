@@ -6,3 +6,5 @@ const whole = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD
 export const formatTotal = (n: number) => whole.format(n);
 export const formatDateTime = (ts: number) =>
   new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeStyle: "short" }).format(ts);
+export const formatDate = (ts: number) => new Intl.DateTimeFormat("en-CA", { dateStyle: "medium" }).format(ts);
+export const formatTime = (ts: number) => new Intl.DateTimeFormat("en-CA", { timeStyle: "short" }).format(ts);

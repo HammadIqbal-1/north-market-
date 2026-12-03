@@ -83,15 +83,19 @@ export function BillScreen({ kind }: { kind: BillKind }) {
 
   if (receipt)
     return (
-      <div className="mx-auto max-w-md">
-        <p role="status" className="mb-4 text-center font-medium text-success print:hidden">
-          {receipt.kind === "sale" ? "Sale" : "Purchase"} saved on this device. It will sync when you&apos;re connected.
-        </p>
-        <Receipt bill={receipt} warehouseName={warehouse?.id === receipt.warehouseId ? warehouse.name : undefined} servedBy={receipt.createdBy === userId ? name : receipt.createdBy} />
-        <div className="mt-4 flex gap-3 print:hidden">
-          <Button size="lg" className="flex-1" onClick={() => window.print()}><Printer aria-hidden className="size-5" />Print bill</Button>
-          <Button size="lg" variant="secondary" onClick={() => setReceipt(null)}>{kind === "sale" ? "New sale" : "New purchase"}</Button>
-        </div>
+      // Actions sit above the bill on phones and beside it (sticky) on desktop, so a long bill never pushes them off screen.
+      <div className="mx-auto grid max-w-3xl gap-4 md:grid-cols-[22rem_1fr] md:items-start md:gap-8 print:block">
+        <Receipt bill={receipt} servedBy={receipt.createdBy === userId ? name : receipt.createdBy} />
+        <aside className="order-first rounded-lg border border-border bg-surface p-4 md:sticky md:top-0 md:order-none print:hidden">
+          <p className="text-sm text-muted">{receipt.kind === "sale" ? "Sale" : "Purchase"} {receipt.billNo}</p>
+          <p className="text-3xl font-extrabold tracking-tight tabular-nums">{formatMoney(receipt.total)}</p>
+          <p role="status" className="mt-1"><SyncBadge state={receipt.sync} /></p>
+          {receipt.sync === "pending" && <p className="mt-0.5 text-sm text-muted">It will sync when you&apos;re connected.</p>}
+          <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-1">
+            <Button size="lg" onClick={() => window.print()}><Printer aria-hidden className="size-5" />Print bill</Button>
+            <Button size="lg" variant="secondary" onClick={() => setReceipt(null)}>{kind === "sale" ? "New sale" : "New purchase"}</Button>
+          </div>
+        </aside>
       </div>
     );
 
