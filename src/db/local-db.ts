@@ -1,12 +1,13 @@
-import Dexie, { type EntityTable } from "dexie";
-import type { OutboxItem, Product, StockBalance, StockMovement, Warehouse } from "@/types/inventory";
+import Dexie, { type EntityTable, type Table } from "dexie";
+import type { Bill, OutboxItem, Product, StockBalance, StockMovement, Warehouse } from "@/types/inventory";
 
 class LocalDB extends Dexie {
   products!: EntityTable<Product, "id">;
   warehouses!: EntityTable<Warehouse, "id">;
-  stock!: EntityTable<StockBalance>;
+  stock!: Table<StockBalance, [string, string]>;
   movements!: EntityTable<StockMovement, "transactionId">;
   outbox!: EntityTable<OutboxItem, "transactionId">;
+  bills!: EntityTable<Bill, "id">;
   meta!: EntityTable<{ key: string; value: unknown }, "key">;
 
   constructor() {
@@ -20,6 +21,12 @@ class LocalDB extends Dexie {
       outbox: "transactionId, state, nextAttemptAt",
       meta: "key",
     });
+    // v2: standalone clientCreatedAt index for "recent activity" queries.
+    this.version(2).stores({
+      movements: "transactionId, clientCreatedAt, [warehouseId+clientCreatedAt], productId, sync",
+    });
+    // v3: sales and purchase bills.
+    this.version(3).stores({ bills: "id, billNo, [kind+clientCreatedAt], warehouseId, sync" });
   }
 }
 

@@ -1,0 +1,91 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { Camera } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { CameraScanner, useCameraSupported } from "@/components/scan/camera-scanner";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { TextField } from "@/components/ui/field";
+import { DuplicateBarcodeError, DuplicateSkuError, newUniqueBarcode, saveProduct } from "@/db/repositories/products";
+import { productSchema } from "@/lib/validation/product";
+import { z } from "zod";
+import type { Product } from "@/types/inventory";
+
+type Errors = Partial<Record<string, string>>;
+
+export function ProductForm({ product, readOnly = false, categories = [] }: { product?: Product; readOnly?: boolean; categories?: string[] }) {
+  const router = useRouter();
+  const [errors, setErrors] = useState<Errors>({});
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [barcode, setBarcode] = useState(product?.barcode ?? "");
+  const [camera, setCamera] = useState(false);
+  const cameraSupported = useCameraSupported();
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const parsed = productSchema.safeParse({
+      name: f.get("name"), sku: f.get("sku"), barcode: f.get("barcode") ?? "", category: f.get("category"),
+      purchasePrice: f.get("purchasePrice"), sellingPrice: f.get("sellingPrice"), reorderLevel: f.get("reorderLevel"),
+      active: f.get("active") === "on",
+    });
+    if (!parsed.success) {
+      const fe = z.flattenError(parsed.error).fieldErrors as Record<string, string[]>;
+      return setErrors(Object.fromEntries(Object.entries(fe).map(([k, v]) => [k, v[0]])));
+    }
+    setErrors({});
+    setSaving(true);
+    try {
+      const saved = await saveProduct(parsed.data, product?.id);
+      if (product) setSaved(true);
+      else router.replace(`/products/${saved.id}`);
+    } catch (err) {
+      setErrors(err instanceof DuplicateSkuError ? { sku: err.message } : err instanceof DuplicateBarcodeError ? { barcode: err.message } : { form: "Couldn't save on this device. Try again." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const common = { readOnly, onChange: () => setSaved(false) };
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-4 rounded-lg border border-border bg-surface p-4 md:p-6">
+      <div className="grid gap-4 md:grid-cols-2">
+        <TextField label="Product name" name="name" defaultValue={product?.name} error={errors.name} autoComplete="off" className="md:col-span-2" {...common} />
+        <TextField label="SKU" name="sku" defaultValue={product?.sku} error={errors.sku} autoComplete="off" {...common} />
+        <div className="flex items-start gap-2">
+          <TextField
+            label="Barcode (optional)" name="barcode" value={barcode} error={errors.barcode} inputMode="numeric" autoComplete="off" className="min-w-0 flex-1"
+            readOnly={readOnly} onChange={(e) => { setBarcode(e.target.value); setSaved(false); }}
+          />
+          {!readOnly && (
+            <>
+              {cameraSupported && (
+                <Button type="button" variant="secondary" aria-label="Scan barcode with camera" onClick={() => setCamera(true)} className="mt-[26px] h-12 px-3.5"><Camera aria-hidden className="size-5" /></Button>
+              )}
+              <Button type="button" variant="secondary" onClick={async () => { setBarcode(await newUniqueBarcode()); setSaved(false); }} className="mt-[26px] h-12">Generate</Button>
+            </>
+          )}
+        </div>
+        <TextField label="Category" name="category" defaultValue={product?.category} error={errors.category} list="categories" autoComplete="off" {...common} />
+        <datalist id="categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+        <TextField label="Low-stock level" name="reorderLevel" defaultValue={product?.reorderLevel} error={errors.reorderLevel} inputMode="numeric" hint="Flag the product when combined stock reaches this number." {...common} />
+        <TextField label="Purchase cost" name="purchasePrice" defaultValue={product?.purchasePrice} error={errors.purchasePrice} inputMode="decimal" {...common} />
+        <TextField label="Selling price" name="sellingPrice" defaultValue={product?.sellingPrice} error={errors.sellingPrice} inputMode="decimal" {...common} />
+      </div>
+      <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+        <input type="checkbox" name="active" defaultChecked={product?.active ?? true} disabled={readOnly} className="size-5 accent-ink" />
+        Active — available for stock operations
+      </label>
+      {errors.form && <p role="alert" className="text-sm text-maple">{errors.form}</p>}
+      {!readOnly && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" size="lg" disabled={saving}>{product ? "Save changes" : "Create product"}</Button>
+          <ButtonLink href="/products" variant="secondary" size="lg">{product ? "Back to products" : "Cancel"}</ButtonLink>
+          {saved && <span role="status" className="text-sm font-medium text-success">Saved on this device. It will sync when you&apos;re connected.</span>}
+        </div>
+      )}
+      <CameraScanner open={camera} onClose={() => setCamera(false)} onScan={(code) => { setBarcode(code); setSaved(false); setCamera(false); }} />
+    </form>
+  );
+}

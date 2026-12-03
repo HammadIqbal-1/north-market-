@@ -48,6 +48,17 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--maple);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
+aside :focus-visible {
+  outline-color: var(--sand);
+}
+
+/* Print only the bill, at receipt width. */
+@media print {
+  body * { visibility: hidden; }
+  #receipt, #receipt * { visibility: visible; }
+  #receipt { position: absolute; top: 0; left: 0; width: 80mm; max-width: none; border: 0; border-radius: 0; padding: 4mm; }
+}
+@page { margin: 0; }

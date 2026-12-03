@@ -50,14 +50,36 @@ export interface StockMovement {
   sync: SyncState;
 }
 
-/** Durable outbox: written in the same IndexedDB transaction as the movement. */
-export interface OutboxItem {
+export type BillKind = "sale" | "purchase";
+
+export interface BillLine {
+  productId: string;
+  /** Snapshot so a reprinted bill never changes when the catalogue does. */
+  name: string;
+  sku: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+export interface Bill {
+  /** Client UUID — idempotency key for the whole bill. */
+  id: string;
+  kind: BillKind;
+  billNo: string;
+  warehouseId: string;
+  lines: BillLine[];
+  total: number;
+  createdBy: string;
+  clientCreatedAt: number;
+  sync: SyncState;
+}
+
+/** Durable outbox: written in the same IndexedDB transaction as the change it describes. */
+export type OutboxItem = {
   transactionId: string;
-  kind: "movement";
-  payload: StockMovement;
   state: SyncState;
   attempts: number;
   nextAttemptAt: number;
   lastError?: string;
   createdAt: number;
-}
+} & ({ kind: "movement"; payload: StockMovement } | { kind: "product"; payload: Product } | { kind: "bill"; payload: Bill });
