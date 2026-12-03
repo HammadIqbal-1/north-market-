@@ -1,0 +1,21 @@
+@AGENTS.md
+
+# North Smart Houses — Inventory PWA
+
+## Goal
+Offline-first inventory PWA (Next.js App Router) for 2 warehouses, 2 owners + 2 warehouse users.
+Warehouse desktops keep working offline and sync later; owners use it on phones.
+Specs live in `docs/` (requirements.md, frontend.md, backend.md). Brand reference: `docs/image.png`.
+
+## Current phase
+Frontend first (layout → screens → Dexie/outbox → sync UI). Backend (Mongo/Route Handlers) comes after.
+
+## Conventions
+- Package manager: pnpm. Verify with `pnpm typecheck && pnpm lint && pnpm test && pnpm build`.
+- Brand tokens only (`bg-ink`, `text-maple`, `bg-surface`…) from `src/app/globals.css`; no raw hex in components.
+  Font: Bricolage Grotesque (ExtraBold for headings).
+- Screens read/write through `src/db/repositories/*`, never Dexie or `fetch` directly.
+- Stock changes: see skill `north-offline-write-path`. Never store a client-supplied balance as truth.
+- PWA: Serwist via `@serwist/turbopack` (`src/app/sw.ts`, `src/app/serwist/[path]/route.ts`); SW is disabled in dev, test with `pnpm build && pnpm start`.
+- shadcn/ui components are added on demand: `pnpm dlx shadcn@latest add <name>` (config in `components.json`).
+- Server-side authorization stays mandatory; hiding UI is never the control.

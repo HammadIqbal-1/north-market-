@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+/* Brand palette — docs/image.png. Semantic tokens below; components never use raw hex. */
+:root {
+  --ink: #1f2a33;
+  --maple: #d52b1e;
+  --sand: #efe6d3;
+  --sage: #8f9a8b;
+  --terracotta: #d2582f;
+
+  --background: var(--sand);
+  --foreground: var(--ink);
+  --surface: #f7f2e7; /* sand lifted for cards */
+  --border: color-mix(in oklab, var(--ink) 14%, var(--sand));
+  --muted: color-mix(in oklab, var(--ink) 62%, var(--sand));
+  --primary: var(--ink);
+  --primary-foreground: var(--sand);
+  --accent: var(--maple); /* alerts, low-stock, destructive */
+  --success: #3f6b4a;
+  --warning: var(--terracotta);
+  --radius: 0.75rem;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-maple: var(--maple);
+  --color-sand: var(--sand);
+  --color-sage: var(--sage);
+  --color-terracotta: var(--terracotta);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --radius-lg: var(--radius);
+  --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--maple);
+  outline-offset: 2px;
+}
