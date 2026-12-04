@@ -11,7 +11,6 @@ import { signIn } from "@/features/auth/session";
 import { homeFor } from "@/lib/permissions/nav";
 import { ROLE_LABEL } from "@/lib/permissions/permissions";
 import type { AppUser } from "@/types/inventory";
-import { version } from "../../../../package.json";
 
 const field = "mt-1.5 h-12 w-full rounded-lg border border-border bg-surface px-3.5 text-base dark:bg-background";
 const FACTS = [
@@ -55,7 +54,7 @@ export default function Login() {
           </ul>
         </div>
         <div className="flex justify-between text-sm text-chrome-foreground/80 max-md:hidden">
-          <span>v{version}</span>
+          <span>v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
           <span>North Smart Houses inventory</span>
         </div>
       </section>

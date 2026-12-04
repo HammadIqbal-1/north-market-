@@ -1,5 +1,6 @@
 "use client";
 
+import { SetupChecklist } from "@/components/onboarding/setup-checklist";
 import { useLiveQuery } from "dexie-react-hooks";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -53,6 +54,8 @@ export default function Dashboard() {
     <div className="mx-auto max-w-6xl">
       <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Dashboard</h1>
       <p className="mt-1 text-muted">Both warehouses together. Figures come from this device and update as you work.</p>
+
+      <SetupChecklist />
 
       <dl className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4 md:gap-4">
         {kpis.map((k) => (
