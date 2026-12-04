@@ -18,12 +18,12 @@ it("creates users: owners get no warehouse list, warehouse users need one, usern
   expect(await db.outbox.count()).toBe(2);
 });
 
-it("always keeps an active owner, and you can't disable yourself", async () => {
+it("always keeps an active admin, and you can't disable yourself", async () => {
   const a = await saveUser({ name: "A", username: "aaa", role: "owner", warehouseIds: [] });
   const b = await saveUser({ name: "B", username: "bbb", role: "owner", warehouseIds: [] });
   await expect(setUserActive(a.id, false, a.id)).rejects.toThrow(/own account/);
   await setUserActive(b.id, false, a.id);
-  await expect(setUserActive(a.id, false, "someone")).rejects.toThrow(/active owner/);
-  await expect(saveUser({ name: "A", username: "aaa", role: "warehouse", warehouseIds: ["w1"] }, a.id)).rejects.toThrow(/active owner/);
+  await expect(setUserActive(a.id, false, "someone")).rejects.toThrow(/active admin/);
+  await expect(saveUser({ name: "A", username: "aaa", role: "warehouse", warehouseIds: ["w1"] }, a.id)).rejects.toThrow(/active admin/);
   expect((await setUserActive(b.id, true, a.id)).active).toBe(true);
 });

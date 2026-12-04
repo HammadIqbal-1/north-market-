@@ -8,7 +8,7 @@ import { StockDialog, type Op } from "@/components/inventory/stock-dialog";
 import { StockActions, StockStatus } from "@/components/inventory/stock-bits";
 import { ProductThumb } from "@/components/products/product-thumb";
 import { inputClass } from "@/components/ui/field";
-import { useSession } from "@/features/auth/session";
+import { useCan, useSession } from "@/features/auth/session";
 import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
 import { useProducts, type ProductRow } from "@/features/products/use-products";
 import { formatMoney, formatTotal } from "@/lib/format";
@@ -26,6 +26,8 @@ const control = cn(inputClass, "mt-0 h-11");
 
 export default function Inventory() {
   const { id: userId } = useSession();
+  const seeCost = useCan("cost"); // purchase cost, margin and stock value are for admins
+  const canAdjust = useCan("stock");
   const { active: warehouse } = useActiveWarehouse();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -46,8 +48,10 @@ export default function Inventory() {
   const sum = (f: (p: ProductRow) => number) => inCategory?.reduce((n, p) => n + f(p), 0);
   const stats = [
     ["Units here", sum((p) => p.inWarehouse)?.toLocaleString()],
-    ["Stock value", inCategory && formatTotal(sum((p) => p.valueHere)!)],
-    ["Retail value", inCategory && formatTotal(sum((p) => p.inWarehouse * p.sellingPrice)!)],
+    ...(seeCost ? [
+      ["Stock value", inCategory && formatTotal(sum((p) => p.valueHere)!)],
+      ["Retail value", inCategory && formatTotal(sum((p) => p.inWarehouse * p.sellingPrice)!)],
+    ] : []),
     ["Need attention", inCategory && String(new Set([...low, ...out]).size)],
   ];
   const disabled = !warehouse;
@@ -55,10 +59,10 @@ export default function Inventory() {
   return (
     <div className="mx-auto max-w-6xl">
       <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Inventory</h1>
-      <p className="mt-1 text-muted">{warehouse ? `What ${warehouse.name} holds, what it cost and what it is worth.` : "Add a warehouse to get started."}</p>
-      <InventoryTabs />
+      <p className="mt-1 text-muted">{warehouse ? `What ${warehouse.name} holds${seeCost ? ", what it cost and what it is worth" : ""}.` : "Add a warehouse to get started."}</p>
+      {canAdjust && <InventoryTabs />}
 
-      <dl className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className={cn("mt-5 grid grid-cols-2 gap-3", seeCost ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
         {stats.map(([label, value]) => (
           <div key={label} className="rounded-lg border border-border bg-surface p-4">
             <dt className="text-sm text-muted">{label}</dt>
@@ -91,7 +95,7 @@ export default function Inventory() {
               <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={cn(control, "md:w-48")}>
                 <option value="name">Sort: Name</option>
                 <option value="stock">Sort: Lowest stock</option>
-                <option value="value">Sort: Highest value</option>
+                {seeCost && <option value="value">Sort: Highest value</option>}
               </select>
             </label>
           </div>
@@ -126,11 +130,11 @@ export default function Inventory() {
                 <tr>
                   <th className="p-3 font-medium">Product</th>
                   <th className="p-3 text-right font-medium">On hand</th>
-                  <th className="p-3 text-right font-medium">Cost each</th>
+                  {seeCost && <th className="p-3 text-right font-medium">Cost each</th>}
                   <th className="p-3 text-right font-medium">Sells for</th>
-                  <th className="p-3 text-right font-medium">Value</th>
+                  {seeCost && <th className="p-3 text-right font-medium">Value</th>}
                   <th className="p-3 font-medium">Status</th>
-                  <th className="p-3"><span className="sr-only">Actions</span></th>
+                  {canAdjust && <th className="p-3"><span className="sr-only">Actions</span></th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -149,11 +153,11 @@ export default function Inventory() {
                       <span className="block text-2xl font-extrabold tabular-nums">{p.inWarehouse}</span>
                       <span className="block text-xs text-muted">{p.elsewhere} elsewhere</span>
                     </td>
-                    <td className="p-3 text-right tabular-nums">{formatMoney(p.purchasePrice)}</td>
+                    {seeCost && <td className="p-3 text-right tabular-nums">{formatMoney(p.purchasePrice)}</td>}
                     <td className="p-3 text-right tabular-nums">{formatMoney(p.sellingPrice)}</td>
-                    <td className="p-3 text-right font-semibold tabular-nums">{formatMoney(p.valueHere)}</td>
+                    {seeCost && <td className="p-3 text-right font-semibold tabular-nums">{formatMoney(p.valueHere)}</td>}
                     <td className="p-3"><StockStatus p={p} /></td>
-                    <td className="p-3"><StockActions p={p} size="sm" disabled={disabled} onOpen={open} className="justify-end" /></td>
+                    {canAdjust && <td className="p-3"><StockActions p={p} size="sm" disabled={disabled} onOpen={open} className="justify-end" /></td>}
                   </tr>
                 ))}
               </tbody>
@@ -180,12 +184,12 @@ export default function Inventory() {
                     <span className="mt-1.5 block"><StockStatus p={p} /></span>
                   </span>
                 </Link>
-                <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-3 text-sm">
-                  {[["Cost each", formatMoney(p.purchasePrice)], ["Sells for", formatMoney(p.sellingPrice)], ["Value", formatMoney(p.valueHere)]].map(([k, v]) => (
+                <dl className={cn("mt-3 grid gap-2 border-t border-border pt-3 text-sm", seeCost ? "grid-cols-3" : "grid-cols-1")}>
+                  {(seeCost ? [["Cost each", formatMoney(p.purchasePrice)], ["Sells for", formatMoney(p.sellingPrice)], ["Value", formatMoney(p.valueHere)]] : [["Sells for", formatMoney(p.sellingPrice)]]).map(([k, v]) => (
                     <div key={k}><dt className="text-xs text-muted">{k}</dt><dd className="font-semibold tabular-nums">{v}</dd></div>
                   ))}
                 </dl>
-                <StockActions p={p} disabled={disabled} onOpen={open} className="mt-3" />
+                {canAdjust && <StockActions p={p} disabled={disabled} onOpen={open} className="mt-3" />}
               </li>
             ))}
           </ul>

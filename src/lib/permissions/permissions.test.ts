@@ -1,0 +1,20 @@
+import { expect, it } from "vitest";
+import { allowed, homeFor, navFor } from "./nav";
+import { can } from "./permissions";
+
+it("admins can do everything; salesmen never see cost or change stock", () => {
+  expect(["cost", "stock", "bills"].every((p) => can("owner", p as never))).toBe(true);
+  expect(["cost", "stock", "bills"].some((p) => can("warehouse", p as never))).toBe(false);
+});
+
+it("a salesman only reaches Sales, Inventory stock and Products, and starts on Sales", () => {
+  const hrefs = navFor("warehouse").flatMap((g) => g.items.map((i) => i.href));
+  expect(hrefs).toEqual(["/sales", "/inventory", "/products"]);
+  expect(homeFor("warehouse")).toBe("/sales");
+  for (const path of ["/dashboard", "/reports", "/purchases", "/transfers/new", "/users", "/settings", "/warehouses", "/inventory/movements"]) {
+    expect(allowed("warehouse", path), path).toBe(false);
+    expect(allowed("owner", path), path).toBe(true);
+  }
+  expect(allowed("warehouse", "/inventory")).toBe(true);
+  expect(allowed("warehouse", "/products/abc")).toBe(true);
+});

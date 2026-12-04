@@ -15,7 +15,7 @@ import type { Product } from "@/types/inventory";
 
 type Errors = Partial<Record<string, string>>;
 
-export function ProductForm({ product, readOnly = false, categories = [] }: { product?: Product; readOnly?: boolean; categories?: string[] }) {
+export function ProductForm({ product, readOnly = false, hideCost = false, categories = [] }: { product?: Product; readOnly?: boolean; hideCost?: boolean; categories?: string[] }) {
   const router = useRouter();
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
@@ -96,7 +96,7 @@ export function ProductForm({ product, readOnly = false, categories = [] }: { pr
         <TextField label="Category" name="category" defaultValue={product?.category} error={errors.category} list="categories" autoComplete="off" {...common} />
         <datalist id="categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
         <TextField label="Low-stock level" name="reorderLevel" defaultValue={product?.reorderLevel} error={errors.reorderLevel} inputMode="numeric" hint="Flag the product when combined stock reaches this number." {...common} />
-        <TextField label="Purchase cost" name="purchasePrice" defaultValue={product?.purchasePrice} error={errors.purchasePrice} inputMode="decimal" {...common} />
+        {!hideCost && <TextField label="Purchase cost" name="purchasePrice" defaultValue={product?.purchasePrice} error={errors.purchasePrice} inputMode="decimal" {...common} />}
         <TextField label="Selling price" name="sellingPrice" defaultValue={product?.sellingPrice} error={errors.sellingPrice} inputMode="decimal" {...common} />
       </div>
       <label className="flex min-h-11 items-center gap-3 text-sm font-medium">

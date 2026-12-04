@@ -4,7 +4,6 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
-import { OwnerOnly } from "@/components/layout/owner-only";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TextField } from "@/components/ui/field";
@@ -15,17 +14,14 @@ import { useSession } from "@/features/auth/session";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { userSchema } from "@/lib/validation/user";
+import { ROLE_LABEL } from "@/lib/permissions/permissions";
 import type { AppUser, Role } from "@/types/inventory";
 
 type Form = { id?: string; name: string; username: string; role: Role; warehouseIds: string[] } | null;
 
-export default function Users() {
-  return <OwnerOnly><UsersScreen /></OwnerOnly>;
-}
-
 const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
 
-function UsersScreen() {
+export default function Users() {
   const me = useSession();
   // ponytail: reads every movement and bill to count activity; fine at this scale, index by userId if it ever gets slow.
   const data = useLiveQuery(async () => {
@@ -105,10 +101,10 @@ function UsersScreen() {
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="flex flex-wrap items-center gap-2 font-semibold">
                     {u.name}{u.id === me.id && <span className="text-sm font-normal text-muted">(you)</span>}
-                    <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", u.role === "owner" ? "bg-ink text-sand" : "bg-sand text-ink")}>{u.role === "owner" ? "Owner" : "Warehouse user"}</span>
+                    <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", u.role === "owner" ? "bg-ink text-sand" : "bg-sand text-ink")}>{ROLE_LABEL[u.role]}</span>
                     {!u.active && <span className="rounded-full bg-ink/10 px-2 py-0.5 text-xs font-semibold text-muted">Disabled</span>}
                   </p>
-                  <p className="text-sm text-muted">@{u.username} · {u.role === "owner" ? "Sees every warehouse" : u.warehouseIds.map(whName).join(", ")}</p>
+                  <p className="text-sm text-muted">@{u.username} · {u.role === "owner" ? "All warehouses" : u.warehouseIds.map(whName).join(", ")}</p>
                   <p className="mt-0.5 text-sm text-muted">{a ? `${a.bills} ${a.bills === 1 ? "bill" : "bills"} · ${a.changes} stock ${a.changes === 1 ? "change" : "changes"}${a.last ? ` · last ${formatDateTime(a.last)}` : ""}` : "No activity on this device yet"}</p>
                 </div>
                 <div className="flex gap-2">
@@ -129,8 +125,8 @@ function UsersScreen() {
           <TextField label="Username" name="username" value={form?.username ?? ""} error={errors.username} autoCapitalize="none" hint="They sign in with this." onChange={(e) => setForm((f) => f && { ...f, username: e.target.value })} />
           <div>
             <p className="text-sm font-medium">Role</p>
-            <Segmented className="mt-1.5" label="Role" value={form?.role ?? "warehouse"} onChange={(role) => setForm((f) => f && { ...f, role })} options={[["warehouse", "Warehouse user"], ["owner", "Owner"]]} />
-            <p className="mt-1.5 text-sm text-muted">{form?.role === "owner" ? "Owners see everything and manage products, users and settings." : "Warehouse users handle stock in their own warehouse only."}</p>
+            <Segmented className="mt-1.5" label="Role" value={form?.role ?? "warehouse"} onChange={(role) => setForm((f) => f && { ...f, role })} options={[["warehouse", ROLE_LABEL.warehouse], ["owner", ROLE_LABEL.owner]]} />
+            <p className="mt-1.5 text-sm text-muted">{form?.role === "owner" ? "Admins see everything and manage products, stock, users and settings." : "Salesmen sell and look up prices and stock in their own warehouse. They never see cost prices."}</p>
           </div>
           {form?.role === "warehouse" && (
             <fieldset>

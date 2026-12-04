@@ -13,7 +13,7 @@ import { db } from "@/db/local-db";
 import { recordBill } from "@/db/repositories/bills";
 import { InsufficientStockError } from "@/db/repositories/movements";
 import { findByCode } from "@/db/repositories/products";
-import { useSession } from "@/features/auth/session";
+import { useCan, useSession } from "@/features/auth/session";
 import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
 import { useProducts } from "@/features/products/use-products";
 import { beep } from "@/lib/beep";
@@ -30,6 +30,7 @@ const COPY = {
 export function BillScreen({ kind }: { kind: BillKind }) {
   const copy = COPY[kind];
   const { id: userId, name } = useSession();
+  const allBills = useCan("bills");
   const { active: warehouse } = useActiveWarehouse();
   const rows = useProducts("", warehouse?.id);
   const [cart, setCart] = useState<{ productId: string; qty: number }[]>([]);
@@ -39,8 +40,8 @@ export function BillScreen({ kind }: { kind: BillKind }) {
   const [saving, setSaving] = useState(false);
   const [receipt, setReceipt] = useState<Bill | null>(null);
   const recent = useLiveQuery(
-    () => db.bills.where("[kind+clientCreatedAt]").between([kind, 0], [kind, Infinity]).reverse().limit(8).toArray(),
-    [kind],
+    () => db.bills.where("[kind+clientCreatedAt]").between([kind, 0], [kind, Infinity]).reverse().filter((b) => allBills || b.createdBy === userId).limit(8).toArray(),
+    [kind, allBills, userId],
   );
 
   const byId = new Map((rows ?? []).map((p) => [p.id, p]));

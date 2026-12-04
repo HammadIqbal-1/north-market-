@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { AccountCard } from "@/components/layout/account-card";
 import { navFor } from "@/lib/permissions/nav";
 import type { Role } from "@/types/inventory";
 import { NavLink } from "./nav-link";
@@ -31,6 +32,7 @@ export function Sidebar({ role }: { role: Role }) {
           </div>
         ))}
       </nav>
+      <AccountCard onDark className="border-t border-chrome-foreground/15 px-4 py-3" />
     </aside>
   );
 }

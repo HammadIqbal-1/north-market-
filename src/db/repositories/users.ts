@@ -3,7 +3,7 @@ import type { AppUser } from "@/types/inventory";
 import type { UserInput } from "@/lib/validation/user";
 import { enqueue } from "./outbox";
 
-/** A rule the owner can fix, e.g. a taken username or removing the last owner. The message is safe to show. */
+/** A rule the owner can fix, e.g. a taken username or removing the last admin. The message is safe to show. */
 export class UserError extends Error {}
 
 const activeOwners = (users: AppUser[], exceptId?: string) => users.filter((u) => u.role === "owner" && u.active && u.id !== exceptId).length;
@@ -19,7 +19,7 @@ export const saveUser = (input: UserInput, id?: string): Promise<AppUser> =>
       const known = new Set((await db.warehouses.toArray()).map((w) => w.id));
       if (input.warehouseIds.some((w) => !known.has(w))) throw new UserError("One of the chosen warehouses no longer exists.");
     }
-    if (current?.role === "owner" && current.active && input.role !== "owner" && activeOwners(all, current.id) === 0) throw new UserError("There must always be an active owner.");
+    if (current?.role === "owner" && current.active && input.role !== "owner" && activeOwners(all, current.id) === 0) throw new UserError("There must always be an active admin.");
     const next: AppUser = {
       id: current?.id ?? crypto.randomUUID(), name: input.name, username: input.username, role: input.role,
       warehouseIds: input.role === "owner" ? [] : input.warehouseIds, active: current?.active ?? true, createdAt: current?.createdAt ?? Date.now(),
@@ -37,7 +37,7 @@ export const setUserActive = (id: string, active: boolean, actingUserId: string)
     if (!u) throw new UserError("That account isn't on this device.");
     if (!active) {
       if (id === actingUserId) throw new UserError("You can't disable your own account.");
-      if (u.role === "owner" && activeOwners(all, id) === 0) throw new UserError("There must always be an active owner.");
+      if (u.role === "owner" && activeOwners(all, id) === 0) throw new UserError("There must always be an active admin.");
     }
     const next = { ...u, active };
     await db.users.put(next);

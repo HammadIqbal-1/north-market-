@@ -7,40 +7,53 @@ export interface NavItem {
   label: string;
   icon: LucideIcon;
   roles: Role[];
-  /** Shown in the mobile bottom bar; everything else lives under More. */
-  primary?: boolean;
+  /** Roles for whom this is a tab in the mobile bottom bar; everything else lives under More. */
+  primary?: Role[];
 }
 
 const all: Role[] = ["owner", "warehouse"];
+const admin: Role[] = ["owner"];
 
 // Navigation is a convenience; the API still enforces permissions.
 export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Operations",
     items: [
-      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: all, primary: true },
-      { href: "/inventory", label: "Inventory", icon: Boxes, roles: all, primary: true },
-      { href: "/transfers", label: "Transfers", icon: Truck, roles: all, primary: true },
-      { href: "/purchases", label: "Purchases", icon: Receipt, roles: all },
-      { href: "/sales", label: "Sales", icon: ShoppingCart, roles: all },
+      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: admin, primary: admin },
+      { href: "/sales", label: "Sales", icon: ShoppingCart, roles: all, primary: ["warehouse"] },
+      { href: "/inventory", label: "Inventory", icon: Boxes, roles: all, primary: all },
+      { href: "/transfers", label: "Transfers", icon: Truck, roles: admin, primary: admin },
+      { href: "/purchases", label: "Purchases", icon: Receipt, roles: admin },
     ],
   },
   {
     label: "Catalogue",
     items: [
-      { href: "/products", label: "Products", icon: Package, roles: all, primary: true },
-      { href: "/warehouses", label: "Warehouses", icon: Warehouse, roles: ["owner"] },
+      { href: "/products", label: "Products", icon: Package, roles: all, primary: all },
+      { href: "/warehouses", label: "Warehouses", icon: Warehouse, roles: admin },
     ],
   },
-  { label: "Insight", items: [{ href: "/reports", label: "Reports", icon: ChartColumn, roles: all }] },
+  { label: "Insight", items: [{ href: "/reports", label: "Reports", icon: ChartColumn, roles: admin }] },
   {
     label: "Admin",
     items: [
-      { href: "/users", label: "Users", icon: Users, roles: ["owner"] },
-      { href: "/settings", label: "Settings", icon: Settings, roles: ["owner"] },
+      { href: "/users", label: "Users", icon: Users, roles: admin },
+      { href: "/settings", label: "Settings", icon: Settings, roles: admin },
     ],
   },
 ];
 
 export const navFor = (role: Role) =>
   NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.roles.includes(role)) })).filter((g) => g.items.length);
+
+/** Screens inside a nav section that need more than the section itself. */
+const EXTRA: { prefix: string; roles: Role[] }[] = [{ prefix: "/inventory/movements", roles: admin }];
+
+/** Where a role starts, and where it is sent when it opens a screen it may not use. */
+export const homeFor = (role: Role) => navFor(role)[0].items[0].href;
+
+export function allowed(role: Role, path: string) {
+  const on = (prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
+  const hit = EXTRA.find((e) => on(e.prefix)) ?? NAV_GROUPS.flatMap((g) => g.items).find((i) => on(i.href));
+  return !hit || hit.roles.includes(role);
+}

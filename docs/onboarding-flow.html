@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>North Inventory: roles and first-time setup (design preview)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1f2a33; --maple:#d52b1e; --sand:#efe6d3; --sage:#8f9a8b; --terracotta:#d2582f; --surface:#f7f2e7; --border:#d9d0bd; --muted:#66707a; --ok:#3f6b4a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--sand); color:var(--ink); font-family:"Bricolage Grotesque",system-ui,sans-serif; line-height:1.45; }
+  header.top { background:var(--ink); color:var(--sand); padding:18px 24px; }
+  header.top h1 { margin:0; font-size:22px; font-weight:800; }
+  header.top p { margin:4px 0 0; color:#c9c1ae; font-size:14px; }
+  nav.tabs { display:flex; gap:6px; padding:12px 24px; background:var(--surface); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:5; flex-wrap:wrap; }
+  nav.tabs button { font:inherit; font-weight:600; border:0; background:transparent; padding:9px 16px; border-radius:8px; cursor:pointer; color:var(--ink); }
+  nav.tabs button[aria-selected=true] { background:var(--ink); color:var(--sand); }
+  main { max-width:1100px; margin:0 auto; padding:24px; }
+  section.panel { display:none; } section.panel.on { display:block; }
+  h2 { font-size:26px; font-weight:800; margin:0 0 4px; letter-spacing:-.01em; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; } @media (max-width:820px){ .grid2 { grid-template-columns:1fr; } }
+  .btn { font:inherit; font-weight:700; border:1px solid var(--border); background:var(--surface); color:var(--ink); padding:11px 18px; border-radius:10px; cursor:pointer; }
+  .btn.primary { background:var(--ink); color:var(--sand); border-color:var(--ink); }
+  .btn.ghost { background:transparent; }
+  .pill { display:inline-block; font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; }
+  .ok { background:#3f6b4a22; color:var(--ok); } .warn { background:#d2582f22; color:var(--terracotta); } .err { background:#d52b1e22; color:var(--maple); } .info { background:#1f2a331a; color:var(--ink); }
+  .note { font-size:13px; color:var(--muted); }
+  /* roles */
+  .seg { display:inline-flex; gap:4px; background:var(--sand); padding:4px; border-radius:10px; border:1px solid var(--border); }
+  .seg button { font:inherit; font-weight:700; border:0; background:transparent; padding:9px 18px; border-radius:7px; cursor:pointer; }
+  .seg button.on { background:var(--ink); color:var(--sand); }
+  .app { display:grid; grid-template-columns:200px 1fr; border:1px solid var(--border); border-radius:12px; overflow:hidden; background:var(--sand); min-height:360px; }
+  .side { background:var(--ink); color:var(--sand); padding:14px 10px; }
+  .side b { display:block; padding:4px 10px 12px; font-size:15px; }
+  .side div { padding:9px 10px; border-radius:8px; font-size:14px; color:#d8d0bc; }
+  .side div.act { background:var(--sand); color:var(--ink); font-weight:700; }
+  .side div.off { display:none; }
+  .app .body { padding:18px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border); }
+  th { color:var(--muted); font-weight:600; font-size:13px; }
+  td.c, th.c { text-align:center; }
+  .yes { color:var(--ok); font-weight:800; } .no { color:#b9b09a; } .part { color:var(--terracotta); font-weight:700; font-size:12px; }
+  .costcol.hide { display:none; }
+  /* wizard */
+  .steps { display:flex; gap:0; margin:0 0 20px; flex-wrap:wrap; }
+  .steps button { font:inherit; flex:1; min-width:120px; border:0; background:transparent; padding:10px 8px 12px; text-align:left; cursor:pointer; border-bottom:3px solid var(--border); color:var(--muted); font-weight:600; font-size:14px; }
+  .steps button .n { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--border); color:var(--ink); font-size:12px; margin-right:6px; }
+  .steps button.done { border-color:var(--sage); color:var(--ink); } .steps button.done .n { background:var(--sage); }
+  .steps button.cur { border-color:var(--ink); color:var(--ink); } .steps button.cur .n { background:var(--ink); color:var(--sand); }
+  .step { display:none; } .step.on { display:block; }
+  .drop { border:2px dashed var(--sage); border-radius:12px; padding:34px; text-align:center; background:var(--sand); }
+  .drop b { font-size:18px; }
+  .file { display:flex; align-items:center; gap:12px; margin-top:14px; padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:#fff8; }
+  .check { display:flex; gap:12px; align-items:flex-start; padding:14px 0; border-bottom:1px solid var(--border); } .check:last-child { border:0; }
+  .dot { width:26px; height:26px; border-radius:50%; background:var(--border); display:grid; place-items:center; font-size:13px; font-weight:800; flex:none; }
+  .dot.d { background:var(--ok); color:#fff; }
+  select.map { font:inherit; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--ink); min-width:200px; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:14px; }
+  .stat { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; } .stat b { font-size:28px; display:block; }
+  .scroll { overflow-x:auto; }
+  .bar { display:flex; justify-content:space-between; gap:10px; margin-top:20px; flex-wrap:wrap; }
+  .prog { height:10px; background:var(--border); border-radius:99px; overflow:hidden; margin:14px 0 6px; } .prog i { display:block; height:100%; width:100%; background:var(--ink); transform:scaleX(0); transform-origin:left; transition:transform 1.4s ease; }
+  ul.clean { margin:8px 0 0; padding-left:18px; } ul.clean li { margin:5px 0; }
+  .callout { background:#1f2a330d; border:1px solid var(--border); padding:12px 14px; border-radius:6px; font-size:14px; margin-top:14px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>North Inventory · roles and first-time setup</h1>
+  <p>Design preview. Click through it, then tell me what to change. Nothing here is built into the app yet.</p>
+</header>
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="roles">1 · Roles and modules</button>
+  <button role="tab" aria-selected="false" data-tab="setup">2 · First-time setup</button>
+  <button role="tab" aria-selected="false" data-tab="import">3 · Import products from a file</button>
+  <button role="tab" aria-selected="false" data-tab="how">4 · How other systems do it</button>
+</nav>
+
+<main>
+<!-- ============ ROLES ============ -->
+<section class="panel on" id="roles">
+  <h2>Two roles: Admin and Salesman</h2>
+  <p class="sub">Same app, same sign-in screen. What each person sees depends on their role. Pick a role to preview their app.</p>
+  <div class="seg" id="roleSeg"><button class="on" data-r="admin">Admin</button><button data-r="sales">Salesman</button></div>
+
+  <div class="grid2" style="margin-top:16px;align-items:start">
+    <div class="app">
+      <div class="side">
+        <b>NORTH</b>
+        <div data-m="dashboard">Dashboard</div>
+        <div data-m="inventory">Inventory</div>
+        <div data-m="transfers">Transfers</div>
+        <div data-m="purchases">Purchases</div>
+        <div class="act" data-m="sales">Sales</div>
+        <div data-m="products">Products</div>
+        <div data-m="warehouses">Warehouses</div>
+        <div data-m="reports">Reports</div>
+        <div data-m="users">Users</div>
+        <div data-m="import">Import data</div>
+        <div data-m="settings">Settings</div>
+      </div>
+      <div class="body">
+        <b style="font-size:20px">Sales</b>
+        <p class="note" id="whNote">Admin can switch between both warehouses.</p>
+        <div class="card" style="margin-top:8px">
+          <table>
+            <tr><th>Item</th><th class="costcol">Cost</th><th>Price</th><th>In stock</th></tr>
+            <tr><td>Indoor camera</td><td class="costcol">$34.00</td><td>$57.00</td><td>15</td></tr>
+            <tr><td>Smart plug (4-pack)</td><td class="costcol">$48.00</td><td>$79.00</td><td>63</td></tr>
+          </table>
+          <p class="note" id="costNote" style="margin:10px 0 0">Admins see cost, margin and stock value everywhere.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <b style="font-size:17px">What each role can do</b>
+      <table style="margin-top:8px">
+        <tr><th>Module</th><th class="c">Admin</th><th class="c">Salesman</th></tr>
+        <tr><td>Sales (scan, bill, print)</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+        <tr><td>Products</td><td class="c yes">Full</td><td class="c part">Look up price only</td></tr>
+        <tr><td>Inventory</td><td class="c yes">Full</td><td class="c part">See stock levels</td></tr>
+        <tr><td>Purchases, Transfers</td><td class="c yes">✓</td><td class="c no">Hidden</td></tr>
+        <tr><td>Dashboard, Reports</td><td class="c yes">✓</td><td class="c no">Hidden</td></tr>
+        <tr><td>Warehouses, Users, Import, Settings</td><td class="c yes">✓</td><td class="c part">Own preferences only</td></tr>
+        <tr><td>Cost price, margin, stock value</td><td class="c yes">Sees</td><td class="c no">Never shown</td></tr>
+      </table>
+      <div class="callout"><b>Hiding cost is the important part.</b> A salesman needs the selling price, not what you paid. Square can't hide cost from staff and shop owners keep asking for it, so we build it in from day one.</div>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:16px">
+    <div class="card"><b>My recommendation</b>
+      <ul class="clean">
+        <li><b>Keep two roles now.</b> Admin and Salesman cover your two accounts.</li>
+        <li><b>Build roles as a list of permissions</b>, not two hard-coded modes. Adding a third role later (for example a stock keeper who receives purchases and does transfers) is then a config change, not a rewrite.</li>
+        <li><b>Tie a salesman to one warehouse.</b> They only sell from, and see stock in, their own warehouse.</li>
+        <li><b>Salesmen see only their own recent bills.</b> Admin sees everyone's.</li>
+        <li><b>The server enforces it.</b> Hiding a menu item is only a convenience; the API must refuse the request as well.</li>
+      </ul>
+    </div>
+    <div class="card"><b>One thing to decide</b>
+      <p style="margin:8px 0">Your first spec had a "warehouse user" who also handles stock-in, purchases and transfers. A pure salesman can't do that. Who receives deliveries and moves stock between warehouses?</p>
+      <ul class="clean">
+        <li><b>Option A:</b> only Admins do it. Simple.</li>
+        <li><b>Option B:</b> add a third role, Stock keeper, later.</li>
+      </ul>
+      <p class="note" style="margin-bottom:0">I'd start with A and add B if the day-to-day needs it.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SETUP CHECKLIST ============ -->
+<section class="panel" id="setup">
+  <h2>First sign-in: a setup checklist</h2>
+  <p class="sub">The first time an Admin opens the app on a new computer, they land here instead of an empty dashboard. It disappears once everything is done.</p>
+  <div class="grid2" style="align-items:start">
+    <div class="card">
+      <b style="font-size:18px">Let's set up North Inventory</b>
+      <div class="prog"><i style="transform:scaleX(.25);transition:none"></i></div>
+      <p class="note" style="margin:0 0 6px">1 of 4 done · about 10 minutes</p>
+      <div class="check"><span class="dot d">✓</span><div><b>Create your account</b><div class="note">Done: you're signed in as Admin.</div></div></div>
+      <div class="check"><span class="dot">2</span><div style="flex:1"><b>Add your warehouses</b><div class="note">Name and short code, like Warehouse 1 (WH1).</div></div><button class="btn">Add</button></div>
+      <div class="check"><span class="dot">3</span><div style="flex:1"><b>Bring in your products</b><div class="note">Upload a spreadsheet, or add them one by one. Include opening stock if you have it.</div></div><button class="btn primary" onclick="goTab('import')">Import a file</button></div>
+      <div class="check"><span class="dot">4</span><div style="flex:1"><b>Add your team</b><div class="note">Create the Salesman account and choose their warehouse.</div></div><button class="btn">Add user</button></div>
+      <div class="check"><span class="dot">·</span><div style="flex:1"><b>Add your shop details for bills</b> <span class="pill info">optional</span><div class="note">Address, phone and tax number printed on every receipt.</div></div><button class="btn ghost">Later</button></div>
+    </div>
+    <div class="card">
+      <b>Why a checklist and not a long wizard</b>
+      <ul class="clean">
+        <li>People can do the steps in any order, and leave and come back.</li>
+        <li>Each step has one clear button, and it ticks itself when done.</li>
+        <li>Steps are in the right order for the data: warehouses first, because opening stock needs somewhere to go.</li>
+        <li>It works offline: everything saves on the device and syncs later.</li>
+      </ul>
+      <div class="callout">Shown only to Admins. A salesman who signs in goes straight to Sales.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ IMPORT WIZARD ============ -->
+<section class="panel" id="import">
+  <h2>Import products from a file</h2>
+  <p class="sub">Admin uploads a spreadsheet, checks a preview, and imports. The file is read on their own computer, so it works offline too.</p>
+
+  <div class="steps" id="steps">
+    <button data-s="0"><span class="n">1</span>Get the file ready</button>
+    <button data-s="1"><span class="n">2</span>Upload</button>
+    <button data-s="2"><span class="n">3</span>Match columns</button>
+    <button data-s="3"><span class="n">4</span>Check the preview</button>
+    <button data-s="4"><span class="n">5</span>Done</button>
+  </div>
+
+  <!-- step 0 -->
+  <div class="step on" data-step="0">
+    <div class="grid2" style="align-items:start">
+      <div class="card">
+        <b style="font-size:18px">Start from our template, or bring your own file</b>
+        <p class="note">We accept Excel (.xlsx) and CSV. Your own columns are fine, we'll match them in step 3.</p>
+        <p><button class="btn primary">Download the template</button></p>
+        <p class="note">One row per product. Columns in the template:</p>
+        <div class="scroll"><table>
+          <tr><th>Name *</th><th>SKU *</th><th>Barcode</th><th>Category</th><th>Cost</th><th>Price</th><th>Low-stock level</th><th>Warehouse 1 qty</th><th>Warehouse 2 qty</th></tr>
+          <tr><td>Indoor camera</td><td>CAM-120</td><td>8901000000017</td><td>Security</td><td>34</td><td>57</td><td>12</td><td>15</td><td>24</td></tr>
+        </table></div>
+        <p class="note" style="margin-bottom:0">* required. Leave Barcode empty and we make one you can print.</p>
+      </div>
+      <div class="card">
+        <b>What happens to the "quantity" columns</b>
+        <p>Each quantity becomes an <b>opening balance</b> for that warehouse, recorded in the stock history. Nothing is typed in as a bare number, so your audit trail stays clean from day one.</p>
+        <b>Photos</b>
+        <p class="note">Not in the file. Add them afterwards from each product, or in a later "photos in a zip" import.</p>
+      </div>
+    </div>
+    <div class="bar"><span></span><button class="btn primary" data-next>I have my file →</button></div>
+  </div>
+
+  <!-- step 1 -->
+  <div class="step" data-step="1">
+    <div class="drop"><b>Drop your spreadsheet here</b><p class="note">or</p><button class="btn" id="pick">Choose a file</button><p class="note" style="margin:10px 0 0">.xlsx or .csv · up to 5,000 rows</p></div>
+    <div class="file" id="fileRow" style="display:none"><span style="font-size:24px">📄</span><div style="flex:1"><b>products-from-old-system.xlsx</b><div class="note">148 rows · 11 columns · 38 KB</div></div><span class="pill ok">Read on this computer</span></div>
+    <div class="bar"><button class="btn ghost" data-back>← Back</button><button class="btn primary" data-next id="toMap" disabled>Continue →</button></div>
+  </div>
+
+  <!-- step 2 -->
+  <div class="step" data-step="2">
+    <div class="card">
+      <b style="font-size:18px">We matched your columns</b>
+      <p class="note">Check each match. Anything we weren't sure about is marked, and you can change it.</p>
+      <div class="scroll"><table>
+        <tr><th>Column in your file</th><th>Example</th><th>Goes to</th><th></th></tr>
+        <tr><td>Item Name</td><td>Indoor Camera</td><td><select class="map"><option>Name</option></select></td><td><span class="pill ok">Matched</span></td></tr>
+        <tr><td>Item Code</td><td>CAM-120</td><td><select class="map"><option>SKU</option></select></td><td><span class="pill ok">Matched</span></td></tr>
+        <tr><td>Barcode</td><td>8901000000017</td><td><select class="map"><option>Barcode</option></select></td><td><span class="pill ok">Matched</span></td></tr>
+        <tr><td>Group</td><td>Security</td><td><select class="map"><option>Category</option></select></td><td><span class="pill warn">Check</span></td></tr>
+        <tr><td>Cost</td><td>34.00</td><td><select class="map"><option>Purchase cost</option></select></td><td><span class="pill ok">Matched</span></td></tr>
+        <tr><td>Price</td><td>57.00</td><td><select class="map"><option>Selling price</option></select></td><td><span class="pill ok">Matched</span></td></tr>
+        <tr><td>Min</td><td>12</td><td><select class="map"><option>Low-stock level</option></select></td><td><span class="pill warn">Check</span></td></tr>
+        <tr><td>WH1 Qty</td><td>15</td><td><select class="map"><option>Opening stock · Warehouse 1</option></select></td><td><span class="pill ok">Matched</span></td></tr>
+        <tr><td>WH2 Qty</td><td>24</td><td><select class="map"><option>Opening stock · Warehouse 2</option></select></td><td><span class="pill ok">Matched</span></td></tr>
+        <tr><td>Notes</td><td>old model</td><td><select class="map"><option>Don't import</option></select></td><td><span class="pill info">Skipped</span></td></tr>
+        <tr><td>Supplier</td><td>Acme Ltd</td><td><select class="map"><option>Don't import</option></select></td><td><span class="pill info">Skipped</span></td></tr>
+      </table></div>
+      <div class="callout"><b>If a SKU already exists:</b>
+        <label style="margin-left:8px"><input type="radio" name="dup" checked> Skip it</label>
+        <label style="margin-left:12px"><input type="radio" name="dup"> Update its details</label>
+        <div class="note">Safe default is Skip. Opening stock is never added twice.</div></div>
+    </div>
+    <div class="bar"><button class="btn ghost" data-back>← Back</button><button class="btn primary" data-next>Preview the import →</button></div>
+  </div>
+
+  <!-- step 3 -->
+  <div class="step" data-step="3">
+    <div class="stats">
+      <div class="stat"><b style="color:var(--ok)">141</b>Ready to import</div>
+      <div class="stat"><b style="color:var(--terracotta)">4</b>Imported with a note</div>
+      <div class="stat"><b style="color:var(--maple)">3</b>Can't import</div>
+    </div>
+    <div class="card">
+      <b style="font-size:18px">Nothing is saved yet. Here's what will happen.</b>
+      <div class="scroll"><table style="margin-top:8px">
+        <tr><th>Row</th><th>Name</th><th>SKU</th><th>Cost</th><th>Price</th><th>WH1</th><th>WH2</th><th>Result</th></tr>
+        <tr><td>2</td><td>Indoor camera</td><td>CAM-120</td><td>34.00</td><td>57.00</td><td>15</td><td>24</td><td><span class="pill ok">Ready</span></td></tr>
+        <tr><td>3</td><td>Smart plug (4-pack)</td><td>PLG-040</td><td>48.00</td><td>79.00</td><td>63</td><td>8</td><td><span class="pill ok">Ready</span></td></tr>
+        <tr><td>17</td><td>LED strip 5 m</td><td>LED-505</td><td>69.00</td><td>112.00</td><td>26</td><td>20</td><td><span class="pill warn">No category: will use "Uncategorised"</span></td></tr>
+        <tr><td>44</td><td>Door sensor</td><td>SNS-022</td><td>12.00</td><td>9.00</td><td>40</td><td>10</td><td><span class="pill warn">Price is lower than cost</span></td></tr>
+        <tr><td>61</td><td></td><td>HUB-009</td><td>62.00</td><td>101.00</td><td>5</td><td>0</td><td><span class="pill err">Missing name</span></td></tr>
+        <tr><td>88</td><td>Video doorbell</td><td>CAM-120</td><td>41.00</td><td>88.00</td><td>2</td><td>12</td><td><span class="pill err">SKU CAM-120 is also on row 2</span></td></tr>
+        <tr><td>102</td><td>Smart lock</td><td>LCK-210</td><td>27.00</td><td>-46.00</td><td>23</td><td>20</td><td><span class="pill err">Price can't be negative</span></td></tr>
+      </table></div>
+      <p class="note">Showing the rows with notes plus two good ones. <a href="#" onclick="return false">See all 148</a></p>
+      <div class="callout">Square, SendPulse and others work this way too: <b>import every good row, and give you the bad ones as a file to fix.</b> One typo on row 102 shouldn't block the other 141 products.</div>
+    </div>
+    <div class="bar"><button class="btn ghost" data-back>← Back</button>
+      <span><button class="btn">Download the 3 errors</button> <button class="btn primary" id="doImport">Import 145 products</button></span></div>
+  </div>
+
+  <!-- step 4 -->
+  <div class="step" data-step="4">
+    <div class="card" id="running" style="text-align:center;padding:34px">
+      <b style="font-size:18px">Importing…</b>
+      <div class="prog" style="max-width:420px;margin:14px auto 6px"><i id="bar"></i></div>
+      <p class="note">Saving on this computer first. It syncs when you're online.</p>
+    </div>
+    <div id="finished" style="display:none">
+      <div class="card" style="border-color:var(--ok)">
+        <b style="font-size:22px">145 products imported</b>
+        <div class="grid2" style="margin-top:12px">
+          <div><ul class="clean">
+            <li>145 products added to the catalogue</li>
+            <li>290 opening balances recorded (Warehouse 1 and 2)</li>
+            <li>Total opening stock: <b>3,284 units</b>, worth <b>$41,920</b> at cost</li></ul></div>
+          <div><ul class="clean">
+            <li><span class="pill warn">4</span> imported with a note (review them)</li>
+            <li><span class="pill err">3</span> not imported: <a href="#" onclick="return false">download the fix list</a></li>
+            <li><span class="pill info">Saved on this device</span> will sync when online</li></ul></div>
+        </div>
+        <div class="bar"><button class="btn">Undo this import</button><span><button class="btn" onclick="goTab('setup')">Back to checklist</button> <button class="btn primary">View products</button></span></div>
+        <p class="note" style="margin:0">Undo removes only what this import added, and is available until someone sells or moves one of those products.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RESEARCH ============ -->
+<section class="panel" id="how">
+  <h2>How other systems handle this</h2>
+  <p class="sub">What I found, and what we copied or did differently.</p>
+  <div class="grid2">
+    <div class="card"><b>Import</b>
+      <ul class="clean">
+        <li><b>Square and SendPulse:</b> import every valid row, then give a downloadable list of the rows that failed, with a row number and reason. We do the same.</li>
+        <li><b>SendPulse:</b> if your column names match its field names, they map on their own, and you confirm. We match even messy names and mark the unsure ones.</li>
+        <li><b>Stock-Sync and Shopify advice:</b> use a unique identifier such as SKU or barcode, and preview before the full run. Our SKU is unique, and the preview comes before anything is saved.</li>
+        <li><b>We added:</b> quantity columns become opening balances in the stock history, and an Undo for the import.</li>
+      </ul>
+    </div>
+    <div class="card"><b>Roles</b>
+      <ul class="clean">
+        <li><b>Lightspeed:</b> Account owner, Admin, Manager and Cashier, plus custom roles. Admin permissions are fixed; others can be edited.</li>
+        <li><b>Square for Retail:</b> staff permissions exist, but shop owners say they can't hide unit cost from staff. We hide cost from the Salesman role.</li>
+        <li><b>Heartland Retail:</b> lets you turn off a role's ability to see an item's cost and margin. This is the behaviour we want.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px"><b>Sources</b>
+    <ul class="clean note">
+      <li><a href="https://squareup.com/help/ca/en/article/6172-import-item-library-troubleshooting">Square: import item library troubleshooting</a></li>
+      <li><a href="https://sendpulse.com/knowledge-base/crm/ecommerce/import-products">SendPulse: import products</a></li>
+      <li><a href="https://help.stock-sync.com/en/article/troubleshooting-csv-product-import-issues-c4g21y/">Stock-Sync: CSV import issues</a></li>
+      <li><a href="https://help.shopify.com/en/manual/products/import-export/common-import-issues">Shopify: common import issues</a></li>
+      <li><a href="https://community.squareup.com/t5/Archived-Ideas-Read-Only/Restricting-Employee-Permissions-in-Square-for-Retail-Hide-Unit/idi-p/174340">Square community: hide unit cost from staff</a></li>
+      <li><a href="https://heartlandpos.zendesk.com/hc/en-us/articles/1260806765769-How-to-hide-item-cost-and-margin-information-from-certain-users">Heartland Retail: hide item cost and margin</a></li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<script>
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  function goTab(id) {
+    $$('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === id));
+    $$('section.panel').forEach(p => p.classList.toggle('on', p.id === id));
+    scrollTo(0, 0);
+  }
+  $$('nav.tabs button').forEach(b => b.onclick = () => goTab(b.dataset.tab));
+
+  // roles
+  const SALES_SHOWS = ['sales', 'inventory', 'products', 'settings'];
+  function setRole(r) {
+    $$('#roleSeg button').forEach(b => b.classList.toggle('on', b.dataset.r === r));
+    $$('.side [data-m]').forEach(d => d.classList.toggle('off', r === 'sales' && !SALES_SHOWS.includes(d.dataset.m)));
+    $$('.costcol').forEach(c => c.classList.toggle('hide', r === 'sales'));
+    $('#whNote').textContent = r === 'sales' ? 'You sell from Warehouse 1 only.' : 'Admin can switch between both warehouses.';
+    $('#costNote').textContent = r === 'sales' ? 'Cost, margin and stock value are never shown to a salesman.' : 'Admins see cost, margin and stock value everywhere.';
+  }
+  $$('#roleSeg button').forEach(b => b.onclick = () => setRole(b.dataset.r));
+
+  // wizard
+  let step = 0;
+  function show(n) {
+    step = n;
+    $$('.step').forEach(s => s.classList.toggle('on', +s.dataset.step === n));
+    $$('#steps button').forEach(b => { const i = +b.dataset.s; b.className = i < n ? 'done' : i === n ? 'cur' : ''; });
+  }
+  $$('#steps button').forEach(b => b.onclick = () => { if (+b.dataset.s <= step) show(+b.dataset.s); });
+  $$('[data-next]').forEach(b => b.onclick = () => show(step + 1));
+  $$('[data-back]').forEach(b => b.onclick = () => show(step - 1));
+  $('#pick').onclick = () => { $('#fileRow').style.display = 'flex'; $('#toMap').disabled = false; };
+  $('#doImport').onclick = () => {
+    show(4); $('#running').style.display = 'block'; $('#finished').style.display = 'none'; $('#bar').style.transform = 'scaleX(0)';
+    setTimeout(() => $('#bar').style.transform = 'scaleX(1)', 50);
+    setTimeout(() => { $('#running').style.display = 'none'; $('#finished').style.display = 'block'; }, 1600);
+  };
+  show(0); setRole('admin');
+</script>
+</body>
+</html>

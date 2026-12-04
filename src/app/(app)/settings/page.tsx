@@ -6,12 +6,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { db } from "@/db/local-db";
+import { ROLE_LABEL } from "@/lib/permissions/permissions";
 import { useSession } from "@/features/auth/session";
 import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
 import { usePref, type Prefs } from "@/features/settings/prefs";
 import { useDarkMode } from "@/features/settings/theme";
 import { useConnection } from "@/hooks/use-connection";
-import { OwnerOnly } from "@/components/layout/owner-only";
 import { beep } from "@/lib/beep";
 import { download } from "@/lib/download";
 import { cn } from "@/lib/utils";
@@ -60,10 +60,6 @@ async function downloadBackup() {
 }
 
 export default function Settings() {
-  return <OwnerOnly><SettingsScreen /></OwnerOnly>;
-}
-
-function SettingsScreen() {
   const { name, role } = useSession();
   const [dark, setDark] = useDarkMode();
   const [sound, setSound] = usePref("scanSound");
@@ -145,7 +141,7 @@ function SettingsScreen() {
             <Row label="Connection"><span className={cn("font-medium capitalize", connection === "online" ? "text-success" : "text-terracotta")}>{connection}</span></Row>
             <Row label="Works offline" hint={app?.offline ? undefined : "Switches on in the installed or production build."}><span className={cn("font-medium", app?.offline ? "text-success" : "text-muted")}>{app === null ? "…" : app.offline ? "Ready" : "Not yet"}</span></Row>
             <Row label="Installed as an app"><span className="font-medium text-muted">{app === null ? "…" : app.installed ? "Yes" : "Running in the browser"}</span></Row>
-            <Row label="Signed in as"><span className="text-muted">{name} · <span className="capitalize">{role}</span></span></Row>
+            <Row label="Signed in as"><span className="text-muted">{name} · {ROLE_LABEL[role]}</span></Row>
             <Row label="Version"><span className="text-muted">North Inventory 0.1.0</span></Row>
           </Section>
         </div>

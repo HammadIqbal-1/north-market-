@@ -5,7 +5,7 @@ import { NavLink } from "./nav-link";
 
 /** Mobile tab bar: four labelled tabs + More. Always visible so people know where they are. */
 export function BottomNav({ role }: { role: Role }) {
-  const tabs = navFor(role).flatMap((g) => g.items).filter((i) => i.primary);
+  const tabs = navFor(role).flatMap((g) => g.items).filter((i) => i.primary?.includes(role));
   const item = "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 px-1 text-xs font-medium text-muted";
   const active = "text-ink [&_svg]:text-maple";
   return (

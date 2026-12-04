@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { Plus, TriangleAlert, Warehouse as WarehouseIcon } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
-import { OwnerOnly } from "@/components/layout/owner-only";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TextField } from "@/components/ui/field";
@@ -21,10 +20,6 @@ import { cn } from "@/lib/utils";
 type Form = { id?: string; name: string; code: string } | null;
 
 export default function Warehouses() {
-  return <OwnerOnly><WarehousesScreen /></OwnerOnly>;
-}
-
-function WarehousesScreen() {
   const router = useRouter();
   const { active, select } = useActiveWarehouse();
   const data = useLiveQuery(async () => {

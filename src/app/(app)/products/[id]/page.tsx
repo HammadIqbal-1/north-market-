@@ -7,12 +7,13 @@ import { ProductForm } from "@/components/products/product-form";
 import { SyncBadge } from "@/components/sync/sync-badge";
 import { db } from "@/db/local-db";
 import { MOVEMENT_LABEL } from "@/features/inventory/labels";
-import { useSession } from "@/features/auth/session";
+import { useCan } from "@/features/auth/session";
 import { formatDateTime, formatMoney, formatTotal } from "@/lib/format";
 
 export default function ProductDetail() {
   const { id } = useParams<{ id: string }>();
-  const { role } = useSession();
+  const seeCost = useCan("cost");
+  const canEdit = useCan("stock");
   const data = useLiveQuery(async () => {
     const [product, warehouses, stock, movements] = await Promise.all([
       db.products.get(id),
@@ -39,13 +40,16 @@ export default function ProductDetail() {
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[
+      <dl className={`grid grid-cols-2 gap-3 ${seeCost ? "md:grid-cols-4" : "md:grid-cols-2"}`}>
+        {(seeCost ? [
           ["In stock", String(total), total <= product.reorderLevel ? `Low: restock at ${product.reorderLevel}` : "All warehouses"],
           ["Cost each", formatMoney(product.purchasePrice), "Purchase cost"],
           ["Sells for", formatMoney(product.sellingPrice), `${margin}% margin`],
           ["Stock value", formatTotal(total * product.purchasePrice), `${formatTotal(total * product.sellingPrice)} at retail`],
-        ].map(([k, v, note]) => (
+        ] : [
+          ["In stock", String(total), total <= product.reorderLevel ? "Running low" : "All warehouses"],
+          ["Sells for", formatMoney(product.sellingPrice), "Selling price"],
+        ]).map(([k, v, note]) => (
           <div key={k} className="rounded-lg border border-border bg-surface p-4">
             <dt className="text-sm text-muted">{k}</dt>
             <dd className="mt-0.5 truncate text-2xl font-extrabold tabular-nums">{v}</dd>
@@ -68,10 +72,10 @@ export default function ProductDetail() {
 
       <section aria-labelledby="details">
         <h2 id="details" className="pb-2 text-lg font-bold">Details</h2>
-        <ProductForm product={product} readOnly={role !== "owner"} />
+        <ProductForm product={product} readOnly={!canEdit} hideCost={!seeCost} />
       </section>
 
-      <section aria-labelledby="history">
+      {canEdit && <section aria-labelledby="history">
         <h2 id="history" className="pb-2 text-lg font-bold">Movement history</h2>
         {movements.length === 0 ? (
           <p className="text-muted">No stock movements yet.</p>
@@ -91,7 +95,7 @@ export default function ProductDetail() {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
     </div>
   );
 }

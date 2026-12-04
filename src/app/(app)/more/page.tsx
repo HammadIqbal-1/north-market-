@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AccountCard } from "@/components/layout/account-card";
 import { useSession } from "@/features/auth/session";
 import { navFor } from "@/lib/permissions/nav";
 
@@ -9,6 +10,7 @@ export default function More() {
   return (
     <div className="mx-auto max-w-xl">
       <h1 className="text-3xl font-extrabold tracking-tight">More</h1>
+      <AccountCard className="mt-4 rounded-lg border border-border bg-surface p-3" />
       {navFor(role).map((g) => (
         <section key={g.label} className="mt-6">
           <h2 className="pb-2 text-sm text-muted">{g.label}</h2>
