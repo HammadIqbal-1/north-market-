@@ -75,6 +75,13 @@ body {
   font-family: var(--font-sans);
 }
 
+/* Native dropdown lists ignore the page's colours unless told, which left light text on a white popup in dark mode. */
+select option,
+select optgroup {
+  background-color: var(--surface);
+  color: var(--foreground);
+}
+
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
