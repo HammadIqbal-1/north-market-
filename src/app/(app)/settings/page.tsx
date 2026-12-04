@@ -11,7 +11,9 @@ import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
 import { usePref, type Prefs } from "@/features/settings/prefs";
 import { useDarkMode } from "@/features/settings/theme";
 import { useConnection } from "@/hooks/use-connection";
+import { OwnerOnly } from "@/components/layout/owner-only";
 import { beep } from "@/lib/beep";
+import { download } from "@/lib/download";
 import { cn } from "@/lib/utils";
 
 const SECTIONS = [["appearance", "Appearance"], ["bills", "Bills"], ["scanning", "Scanning"], ["warehouse", "Warehouse"], ["data", "Data on this device"], ["about", "App and account"]] as const;
@@ -50,19 +52,18 @@ const MB = 1024 * 1024;
 
 /** Everything on this device, as one file. Photos are left out (they're large); the server will hold them. */
 async function downloadBackup() {
-  const [products, warehouses, stock, movements, bills, transfers] = await Promise.all([
-    db.products.toArray(), db.warehouses.toArray(), db.stock.toArray(), db.movements.toArray(), db.bills.toArray(), db.transfers.toArray(),
+  const [products, warehouses, stock, movements, bills, transfers, users] = await Promise.all([
+    db.products.toArray(), db.warehouses.toArray(), db.stock.toArray(), db.movements.toArray(), db.bills.toArray(), db.transfers.toArray(), db.users.toArray(),
   ]);
-  const data = { app: "north-inventory", exportedAt: new Date().toISOString(), products: products.map((p) => ({ ...p, image: undefined })), warehouses, stock, movements, bills, transfers };
-  const a = Object.assign(document.createElement("a"), {
-    href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })),
-    download: `north-backup-${new Date().toISOString().slice(0, 10)}.json`,
-  });
-  a.click();
-  URL.revokeObjectURL(a.href);
+  const data = { app: "north-inventory", exportedAt: new Date().toISOString(), products: products.map((p) => ({ ...p, image: undefined })), warehouses, stock, movements, bills, transfers, users };
+  download(`north-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2), "application/json");
 }
 
 export default function Settings() {
+  return <OwnerOnly><SettingsScreen /></OwnerOnly>;
+}
+
+function SettingsScreen() {
   const { name, role } = useSession();
   const [dark, setDark] = useDarkMode();
   const [sound, setSound] = usePref("scanSound");
@@ -135,7 +136,7 @@ export default function Settings() {
                 <span className="h-2 w-28 overflow-hidden rounded-full bg-sand"><span className="block h-full rounded-full bg-ink" style={{ width: `${Math.max(2, (storage.used / storage.quota) * 100)}%` }} /></span>
               </Row>
             )}
-            <Row label="Download a backup" hint="One file with products, stock, bills and transfers from this device. Photos aren't included.">
+            <Row label="Download a backup" hint="One file with products, stock, bills, transfers and accounts from this device. Photos aren't included.">
               <Button variant="secondary" onClick={() => void downloadBackup()}><Download aria-hidden className="size-4" />Download</Button>
             </Row>
           </Section>

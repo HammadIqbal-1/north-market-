@@ -41,6 +41,16 @@ export async function seedDevData() {
       ]),
     );
   });
+  // Sample accounts: two owners and one warehouse user per warehouse, as in the requirements.
+  await db.transaction("rw", db.users, async () => {
+    if ((await db.users.count()) > 0) return;
+    await db.users.bulkAdd([
+      { id: "owner-1", name: "Owner", username: "owner", role: "owner", warehouseIds: [], active: true, createdAt: now },
+      { id: "owner-2", name: "Second owner", username: "owner2", role: "owner", warehouseIds: [], active: true, createdAt: now },
+      { id: "user-wh1", name: "Warehouse 1 staff", username: "wh1", role: "warehouse", warehouseIds: ["wh-1"], active: true, createdAt: now },
+      { id: "user-wh2", name: "Warehouse 2 staff", username: "wh2", role: "warehouse", warehouseIds: ["wh-2"], active: true, createdAt: now },
+    ]);
+  });
 }
 
 /**

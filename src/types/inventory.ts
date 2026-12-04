@@ -24,6 +24,19 @@ export interface Product {
   updatedAt: number;
 }
 
+export interface AppUser {
+  id: string;
+  name: string;
+  /** Lowercase, unique. */
+  username: string;
+  role: Role;
+  /** Warehouses a warehouse user may operate on. Owners see everything, so theirs is empty. */
+  warehouseIds: string[];
+  /** Disabled accounts keep their history; they are never deleted. */
+  active: boolean;
+  createdAt: number;
+}
+
 export interface Warehouse {
   id: string;
   name: string;
@@ -118,4 +131,4 @@ export type OutboxItem = {
   nextAttemptAt: number;
   lastError?: string;
   createdAt: number;
-} & ({ kind: "movement"; payload: StockMovement } | { kind: "product"; payload: Product } | { kind: "bill"; payload: Bill } | { kind: "transfer"; payload: TransferCommand });
+} & ({ kind: "movement"; payload: StockMovement } | { kind: "product"; payload: Product } | { kind: "warehouse"; payload: Warehouse } | { kind: "user"; payload: AppUser } | { kind: "bill"; payload: Bill } | { kind: "transfer"; payload: TransferCommand });
