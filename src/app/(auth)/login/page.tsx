@@ -11,12 +11,13 @@ import { signIn } from "@/features/auth/session";
 import { homeFor } from "@/lib/permissions/nav";
 import { ROLE_LABEL } from "@/lib/permissions/permissions";
 import type { AppUser } from "@/types/inventory";
+import { version } from "../../../../package.json";
 
 const field = "mt-1.5 h-12 w-full rounded-lg border border-border bg-surface px-3.5 text-base dark:bg-background";
 const FACTS = [
-  [Warehouse, "Two warehouses, one count", "Stock is tracked per warehouse and always adds up."],
-  [ScanBarcode, "Scan, bill, print", "A scanner and a printer are all the counter needs."],
-  [CloudOff, "Works without internet", "Keep selling offline. Everything syncs when you are back."],
+  [Warehouse, "Two warehouses, one count"],
+  [ScanBarcode, "Scan, bill, print"],
+  [CloudOff, "Works offline"],
 ] as const;
 
 export default function Login() {
@@ -40,20 +41,23 @@ export default function Login() {
 
   return (
     <main className="grid min-h-dvh md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <section className="flex flex-col justify-between gap-10 bg-chrome p-6 text-chrome-foreground md:p-12">
+      <section className="relative isolate flex flex-col justify-between gap-10 overflow-hidden bg-chrome p-6 text-chrome-foreground md:p-12">
+        {/* Photo: Pexels 4483610 (free to use). Hidden on phones, where the form comes first. */}
+        <Image src="/brand/login.jpg" alt="" fill sizes="(min-width: 768px) 45vw, 0px" priority className="-z-20 object-cover brightness-75 max-md:hidden" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-chrome via-chrome/90 to-chrome/75" />
         <Image src="/brand/north-reversed.svg" alt="North Smart Houses" width={536} height={208} className="h-auto w-44 md:w-56" priority />
         <div className="max-md:hidden">
           <h2 className="max-w-md text-4xl leading-tight font-extrabold tracking-tight">Know what is on every shelf.</h2>
-          <ul className="mt-8 space-y-5">
-            {FACTS.map(([Icon, title, text]) => (
-              <li key={title} className="flex gap-3.5">
-                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-chrome-foreground/10"><Icon aria-hidden className="size-5" /></span>
-                <span><span className="block font-semibold">{title}</span><span className="block text-sm text-sage">{text}</span></span>
-              </li>
+          <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-chrome-foreground/90">
+            {FACTS.map(([Icon, title]) => (
+              <li key={title} className="flex items-center gap-2"><Icon aria-hidden className="size-4" />{title}</li>
             ))}
           </ul>
         </div>
-        <p className="text-sm text-sage max-md:hidden">North Smart Houses inventory</p>
+        <div className="flex justify-between text-sm text-chrome-foreground/80 max-md:hidden">
+          <span>v{version}</span>
+          <span>North Smart Houses inventory</span>
+        </div>
       </section>
 
       <section className="grid place-items-center p-6 md:p-12">
