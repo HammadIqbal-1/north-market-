@@ -94,8 +94,8 @@ export function CameraScanner({ open, onClose, onScan }: { open: boolean; onClos
   }, [open]);
 
   return (
-    <dialog ref={dialog} onClose={onClose} aria-label="Camera scanner" className="m-auto w-[min(92vw,28rem)] rounded-2xl bg-background p-4 text-foreground backdrop:bg-ink/60">
-      <video ref={video} muted playsInline className="aspect-[4/3] w-full rounded-lg bg-ink object-cover" />
+    <dialog ref={dialog} onClose={onClose} aria-label="Camera scanner" className="m-auto w-[min(92vw,28rem)] rounded-2xl bg-background p-4 text-foreground backdrop:bg-scrim">
+      <video ref={video} muted playsInline className="aspect-[4/3] w-full rounded-lg bg-chrome object-cover" />
       <p className="mt-3 text-sm text-muted" role={error ? "alert" : "status"}>{error || "Point the camera at a barcode. Each item is added as it's read."}</p>
       <Button type="button" size="lg" className="mt-3 w-full" onClick={onClose}>Done</Button>
     </dialog>

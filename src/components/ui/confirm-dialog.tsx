@@ -17,7 +17,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, tone = "pri
   }, [open]);
 
   return (
-    <dialog ref={ref} onClose={onClose} aria-label={title} className="mt-auto mb-0 w-full max-w-none rounded-t-2xl bg-background p-0 text-foreground backdrop:bg-ink/50 md:m-auto md:w-[28rem] md:rounded-2xl">
+    <dialog ref={ref} onClose={onClose} aria-label={title} className="mt-auto mb-0 w-full max-w-none rounded-t-2xl bg-background p-0 text-foreground backdrop:bg-scrim md:m-auto md:w-[28rem] md:rounded-2xl">
       <div className="space-y-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <h2 className="text-xl font-extrabold">{title}</h2>
         <div className="text-[15px]">{children}</div>

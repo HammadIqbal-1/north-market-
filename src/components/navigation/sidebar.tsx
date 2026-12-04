@@ -6,7 +6,7 @@ import { NavLink } from "./nav-link";
 /** Desktop navigation: one flat level inside labelled groups, nothing critical at the bottom. */
 export function Sidebar({ role }: { role: Role }) {
   return (
-    <aside className="hidden w-64 shrink-0 flex-col bg-ink text-sand md:flex">
+    <aside className="hidden w-64 shrink-0 flex-col bg-chrome text-chrome-foreground md:flex">
       <div className="px-4 pt-5 pb-3">
         <Image src="/brand/north-reversed.svg" alt="North Smart Houses" width={536} height={208} className="h-auto w-44" priority />
       </div>
@@ -19,8 +19,8 @@ export function Sidebar({ role }: { role: Role }) {
                 <li key={href}>
                   <NavLink
                     href={href}
-                    className="flex h-11 items-center gap-3 rounded-lg px-3 text-[15px] font-medium text-sand/80 transition-colors hover:bg-sand/10 hover:text-sand"
-                    activeClassName="bg-sand text-ink hover:bg-sand hover:text-ink"
+                    className="flex h-11 items-center gap-3 rounded-lg px-3 text-[15px] font-medium text-chrome-foreground/80 transition-colors hover:bg-chrome-foreground/10 hover:text-chrome-foreground"
+                    activeClassName="bg-chrome-foreground text-chrome hover:bg-chrome-foreground hover:text-chrome"
                   >
                     <Icon aria-hidden className="size-5" />
                     {label}

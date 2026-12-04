@@ -4,8 +4,8 @@ import type { TransferStatus } from "@/types/inventory";
 
 const MAP = {
   draft: { Icon: FileText, label: "Draft", tone: "bg-sand text-ink ring-1 ring-ink/20" },
-  dispatched: { Icon: Truck, label: "In transit", tone: "bg-terracotta text-white" },
-  received: { Icon: PackageCheck, label: "Received", tone: "bg-success text-white" },
+  dispatched: { Icon: Truck, label: "In transit", tone: "bg-terracotta text-on-accent" },
+  received: { Icon: PackageCheck, label: "Received", tone: "bg-success text-on-accent" },
   cancelled: { Icon: Ban, label: "Cancelled", tone: "bg-ink/10 text-muted" },
 } as const;
 

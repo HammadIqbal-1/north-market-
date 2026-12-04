@@ -1,7 +1,10 @@
+import { readPref } from "@/features/settings/prefs";
+
 let ctx: AudioContext | undefined;
 
 /** Short tone so people scanning without looking at the screen know it registered (high) or failed (low). */
 export function beep(ok: boolean) {
+  if (!readPref("scanSound")) return;
   try {
     ctx ??= new AudioContext();
     const osc = ctx.createOscillator();

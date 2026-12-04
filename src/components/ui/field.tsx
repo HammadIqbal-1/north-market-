@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export const inputClass =
-  "mt-1.5 h-12 w-full rounded-lg border border-border bg-surface px-3.5 text-base read-only:bg-sand/60 aria-[invalid=true]:border-maple";
+  "mt-1.5 h-12 w-full rounded-lg border border-border bg-surface px-3.5 text-base dark:bg-background read-only:bg-sand/60 aria-[invalid=true]:border-maple";
 
 /** Labelled input with an inline error tied to it for screen readers. */
 export function TextField({ label, error, hint, className, ...input }: { label: string; error?: string; hint?: ReactNode } & ComponentProps<"input">) {

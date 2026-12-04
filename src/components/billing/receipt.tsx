@@ -1,4 +1,7 @@
+"use client";
+
 import Image from "next/image";
+import { usePref } from "@/features/settings/prefs";
 import { code128Modules } from "@/lib/code128";
 import { formatDate, formatMoney, formatTime } from "@/lib/format";
 import type { Bill } from "@/types/inventory";
@@ -17,13 +20,22 @@ function BillBarcode({ text }: { text: string }) {
 
 /**
  * 80 mm till slip. On screen it is a paper-like card; when printing, only #receipt is shown (see globals.css).
- * ponytail: shop address, phone and tax number are not in the specs yet; add them under the stamp once the client supplies them.
+ * Address, phone, tax number and footer come from Settings (per device, until the server holds them).
  */
 export function Receipt({ bill, servedBy }: { bill: Bill; servedBy: string }) {
   const sale = bill.kind === "sale";
+  const [address] = usePref("shopAddress");
+  const [phone] = usePref("shopPhone");
+  const [tax] = usePref("taxNumber");
+  const [footer] = usePref("receiptFooter");
+  const shop = [address, phone, tax && `Tax no. ${tax}`].filter(Boolean);
   return (
     <article id="receipt" className="mx-auto w-full max-w-[22rem] rounded-lg border border-border bg-white px-5 py-6 text-[13px] leading-snug text-black shadow-sm print:shadow-none">
       <Image src="/brand/north-stamp-black.svg" alt="North Smart Houses — Retail, Wholesale, Canada" width={600} height={600} priority className="mx-auto size-24" />
+
+      {shop.length > 0 && (
+        <p className="mt-2 text-center text-[11px] leading-snug whitespace-pre-line text-black/70">{shop.join("\n")}</p>
+      )}
 
       <div className="mt-3 text-center">
         <p className="text-[11px] tracking-widest uppercase">{sale ? "Sales receipt" : "Purchase receipt"}</p>
@@ -52,7 +64,7 @@ export function Receipt({ bill, servedBy }: { bill: Bill; servedBy: string }) {
         <BillBarcode text={bill.billNo} />
         <p className="mt-1 text-center text-[11px] tracking-[0.2em] tabular-nums">{bill.billNo}</p>
       </div>
-      <p className="mt-3 text-center text-[11px]">{sale ? "Thank you for shopping with North Smart Houses." : "Stock received into this warehouse."}</p>
+      <p className="mt-3 text-center text-[11px]">{sale ? footer || "Thank you for shopping with North Smart Houses." : "Stock received into this warehouse."}</p>
     </article>
   );
 }

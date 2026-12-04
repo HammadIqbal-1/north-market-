@@ -40,7 +40,7 @@ export function StockDialog({ product, initialOp, warehouse, userId, onClose, on
       ref={ref}
       onClose={onClose}
       aria-label="Record stock change"
-      className="mt-auto mb-0 w-full max-w-none rounded-t-2xl bg-background p-0 text-foreground backdrop:bg-ink/50 md:m-auto md:w-[32rem] md:rounded-2xl"
+      className="mt-auto mb-0 w-full max-w-none rounded-t-2xl bg-background p-0 text-foreground backdrop:bg-scrim md:m-auto md:w-[32rem] md:rounded-2xl"
     >
       {product && <Form key={`${product.id}-${initialOp}`} product={product} initialOp={initialOp ?? "stock_in"} warehouse={warehouse} userId={userId} onClose={onClose} onSaved={onSaved} />}
     </dialog>

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* dark: follows the app toggle (the .dark class on <html>), not just the device setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Brand palette — docs/image.png. Semantic tokens below; components never use raw hex. */
 :root {
   --ink: #1f2a33;
@@ -19,6 +22,27 @@
   --success: #3f6b4a;
   --warning: var(--terracotta);
   --radius: 0.75rem;
+  --chrome: #1f2a33; /* sidebar: dark in both themes */
+  --chrome-foreground: var(--sand);
+  --on-accent: #ffffff; /* text on maple / terracotta / success fills */
+  --scrim: rgb(31 42 51 / 0.5);
+}
+
+/* Dark theme: ink and sand swap roles, so bg-ink/text-sand components flip with no per-component work. */
+.dark {
+  color-scheme: dark;
+  --ink: #efe6d3;
+  --sand: #161d24;
+  --maple: #ef5448;
+  --terracotta: #e8794f;
+  --surface: #1e2830;
+  --border: color-mix(in oklab, var(--ink) 16%, var(--sand));
+  --muted: color-mix(in oklab, var(--ink) 62%, var(--sand));
+  --success: #6fb582;
+  --chrome: #1f2a33;
+  --chrome-foreground: #efe6d3;
+  --on-accent: #161d24;
+  --scrim: rgb(0 0 0 / 0.6);
 }
 
 @theme inline {
@@ -37,6 +61,10 @@
   --color-accent: var(--accent);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-chrome: var(--chrome);
+  --color-chrome-foreground: var(--chrome-foreground);
+  --color-scrim: var(--scrim);
+  --color-on-accent: var(--on-accent);
   --radius-lg: var(--radius);
   --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
 }
@@ -57,6 +85,7 @@ aside :focus-visible {
 
 /* Print only the bill, at receipt width. */
 @media print {
+  html, body { background: white; }
   body * { visibility: hidden; }
   #receipt, #receipt * { visibility: visible; }
   #receipt { position: absolute; top: 0; left: 0; width: 80mm; max-width: none; border: 0; border-radius: 0; padding: 4mm; }
