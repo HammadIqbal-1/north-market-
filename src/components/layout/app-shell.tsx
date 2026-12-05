@@ -6,6 +6,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { BottomNav } from "@/components/navigation/bottom-nav";
 import { Sidebar } from "@/components/navigation/sidebar";
 import { StatusPill } from "@/components/sync/status-pill";
+import { db } from "@/db/local-db";
 import { seedDevData, seedHistory } from "@/db/seed";
 import { useSession } from "@/features/auth/session";
 import { allowed, homeFor } from "@/lib/permissions/nav";
@@ -13,13 +14,14 @@ import { WarehouseSwitcher } from "./warehouse-switcher";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { role, name } = useSession();
+  const router = useRouter();
   useEffect(() => {
-    void seedDevData().then(seedHistory);
-  }, []);
+    // A device with no accounts is a new install: start with the welcome screen.
+    void seedDevData().then(seedHistory).then(() => db.users.count()).then((n) => { if (n === 0) router.replace("/login"); });
+  }, [router]);
   // Desktop scrolls this pane, not the page, so a new screen must start at the top itself.
   const pane = useRef<HTMLElement>(null);
   const path = usePathname();
-  const router = useRouter();
   useEffect(() => {
     pane.current?.scrollTo(0, 0);
   }, [path]);

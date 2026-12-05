@@ -19,7 +19,7 @@ export function SetupChecklist() {
 
   const steps = [
     { done: counts.warehouses > 0, title: "Add your warehouses", text: "A name and a short code, like Warehouse 1 (WH1).", href: "/warehouses", cta: "Add warehouse" },
-    { done: counts.products > 0, title: "Add your products", text: "Opening stock is counted per warehouse once products exist.", href: "/products/new", cta: "Add product" },
+    { done: counts.products > 0, title: "Add your products", text: "Import a file, or add them one by one. Opening stock is counted per warehouse.", href: "/products/import", cta: "Import products" },
     { done: counts.salesmen > 0, title: "Add your salesmen", text: "Give each person their own account and choose their warehouse.", href: "/users", cta: "Add user" },
     { done: address !== "", optional: true, title: "Add shop details for bills", text: "Address and phone printed on every receipt.", href: "/settings", cta: "Open settings" },
   ];

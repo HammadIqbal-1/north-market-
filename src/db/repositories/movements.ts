@@ -10,7 +10,7 @@ export class InsufficientStockError extends Error {
 export interface MovementInput {
   productId: string;
   warehouseId: string;
-  type: Exclude<MovementType, "opening">;
+  type: MovementType;
   /** Signed change. The client never sends a balance as truth — only deltas. */
   quantityDelta: number;
   reason?: string;

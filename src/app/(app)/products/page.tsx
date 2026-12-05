@@ -29,7 +29,10 @@ export default function Products() {
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Products</h1>
         {role === "owner" && (
-          <ButtonLink href="/products/new"><Plus aria-hidden className="size-5" />New product</ButtonLink>
+          <div className="flex gap-2">
+            <ButtonLink href="/products/import" variant="secondary">Import</ButtonLink>
+            <ButtonLink href="/products/new"><Plus aria-hidden className="size-5" />New product</ButtonLink>
+          </div>
         )}
       </div>
 

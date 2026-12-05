@@ -1,5 +1,7 @@
 import { ean13CheckDigit } from "@/lib/ean13";
 import { db } from "./local-db";
+/** Meta key that stops the dev sample data from coming back on this device. */
+const NO_SEED = "seed:off";
 
 // Valid EAN-13s so sample products can really be scanned.
 const sampleEan = (n: number) => { const d12 = `890100000${String(n).padStart(3, "0")}`; return d12 + ean13CheckDigit(d12); };
@@ -13,7 +15,7 @@ const PRODUCTS = [
 
 // Sample data so screens can be built before the sync pull exists.
 export async function seedDevData() {
-  if (process.env.NODE_ENV === "production") return;
+  if (process.env.NODE_ENV === "production" || (await db.meta.get(NO_SEED))) return;
   // Sample products (ids p-N) always carry their scannable EAN; earlier dev barcodes had an invalid check digit.
   await db.products.toCollection().modify((p) => {
     if (/^p-\d+$/.test(p.id)) p.barcode = sampleEan(Number(p.id.slice(2)));
