@@ -24,7 +24,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, tone = "pri
         {error && <p role="alert" className="text-sm font-medium text-maple">{error}</p>}
         <div className="flex gap-3">
           <Button type="button" variant={tone} size="lg" className="flex-1" disabled={busy} onClick={onConfirm}>{confirmLabel}</Button>
-          <Button type="button" variant="secondary" size="lg" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="secondary" size="lg" className="flex-1" onClick={onClose}>Cancel</Button>
         </div>
       </div>
     </dialog>

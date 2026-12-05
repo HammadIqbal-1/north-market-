@@ -121,7 +121,7 @@ export default function Warehouses() {
                 </dl>
                 {s.open > 0 && <p className="mt-3 flex items-center gap-1.5 text-sm text-terracotta"><TriangleAlert aria-hidden className="size-4" />{s.open} {s.open === 1 ? "transfer" : "transfers"} in progress</p>}
 
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="mt-4 flex flex-wrap gap-2 [&>button]:min-w-24">
                   {w.active && <Button size="sm" onClick={() => { select(w.id); router.push("/inventory"); }}>View stock</Button>}
                   <Button size="sm" variant="secondary" onClick={() => setForm({ id: w.id, name: w.name, code: w.code })}>Rename</Button>
                   {w.active

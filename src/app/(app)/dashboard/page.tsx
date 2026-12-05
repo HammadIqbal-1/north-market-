@@ -71,7 +71,7 @@ export default function Dashboard() {
         <Card title={`Stock in and out, last ${days} days`} className="lg:col-span-2" action={
           <div role="group" aria-label="Time range" className="flex gap-1 rounded-lg bg-sand p-1">
             {RANGES.map((r) => (
-              <button key={r} type="button" aria-pressed={days === r} onClick={() => setDays(r)} className={`h-9 rounded-md px-3 text-sm font-semibold ${days === r ? "bg-ink text-sand" : "text-ink/70"}`}>{r}d</button>
+              <button key={r} type="button" aria-pressed={days === r} onClick={() => setDays(r)} className={`h-10 rounded-md px-3 text-sm font-semibold ${days === r ? "bg-ink text-sand" : "text-ink/70"}`}>{r}d</button>
             ))}
           </div>
         }>

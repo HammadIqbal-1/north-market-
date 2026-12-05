@@ -107,7 +107,7 @@ export default function Users() {
                   <p className="text-sm text-muted">@{u.username} · {u.role === "owner" ? "All warehouses" : u.warehouseIds.map(whName).join(", ")}</p>
                   <p className="mt-0.5 text-sm text-muted">{a ? `${a.bills} ${a.bills === 1 ? "bill" : "bills"} · ${a.changes} stock ${a.changes === 1 ? "change" : "changes"}${a.last ? ` · last ${formatDateTime(a.last)}` : ""}` : "No activity on this device yet"}</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 [&>button]:w-20">
                   <Button size="sm" variant="secondary" onClick={() => setForm({ id: u.id, name: u.name, username: u.username, role: u.role, warehouseIds: u.warehouseIds })}>Edit</Button>
                   {u.active
                     ? <Button size="sm" variant="secondary" disabled={u.id === me.id} title={u.id === me.id ? "You can't disable your own account" : undefined} onClick={() => { setOffError(undefined); setOff(u); }}>Disable</Button>
@@ -133,8 +133,8 @@ export default function Users() {
               <legend className="text-sm font-medium">Works in</legend>
               <div className="mt-1.5 space-y-1">
                 {data?.warehouses.filter((w) => w.active || form.warehouseIds.includes(w.id)).map((w) => (
-                  <label key={w.id} className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-surface px-3">
-                    <input type="checkbox" className="size-5" checked={form.warehouseIds.includes(w.id)}
+                  <label key={w.id} className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-surface px-3 has-[:checked]:border-ink has-[:checked]:bg-sand/60 has-[:checked]:ring-1 has-[:checked]:ring-ink">
+                    <input type="checkbox" className="size-5 accent-ink" checked={form.warehouseIds.includes(w.id)}
                       onChange={(e) => setForm((f) => f && { ...f, warehouseIds: e.target.checked ? [...f.warehouseIds, w.id] : f.warehouseIds.filter((x) => x !== w.id) })} />
                     {w.name}
                   </label>

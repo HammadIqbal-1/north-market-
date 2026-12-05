@@ -137,12 +137,12 @@ function Form({ product, initialOp, warehouse, userId, onClose, onSaved }: Omit<
         {review === null ? (
           <>
             <Button type="submit" size="lg" className="flex-1" disabled={saving}>{op === "adjustment" ? "Review adjustment" : MOVEMENT_LABEL[op]}</Button>
-            <Button type="button" variant="secondary" size="lg" onClick={onClose}>Cancel</Button>
+            <Button type="button" variant="secondary" size="lg" className="flex-1" onClick={onClose}>Cancel</Button>
           </>
         ) : (
           <>
             <Button type="button" size="lg" className="flex-1" disabled={saving} onClick={() => void commit(review)}>Confirm adjustment</Button>
-            <Button type="button" variant="secondary" size="lg" onClick={() => setReview(null)}>Back</Button>
+            <Button type="button" variant="secondary" size="lg" className="flex-1" onClick={() => setReview(null)}>Back</Button>
           </>
         )}
       </div>

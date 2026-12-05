@@ -99,7 +99,7 @@ export default function Login() {
                 <input name="username" autoComplete="username" autoCapitalize="none" className={field} onChange={() => setError("")} />
               </label>
               {error && <p role="alert" className="mt-2 text-sm font-medium text-maple">{error}</p>}
-              <button type="submit" className="mt-3 h-12 w-full rounded-lg bg-ink font-semibold text-sand hover:bg-ink/90">Sign in</button>
+              <Button type="submit" size="lg" className="mt-3 w-full">Sign in</Button>
             </form>
             <p className="mt-4 text-sm text-muted">Passwords come with the server. Until then, anyone on this device can pick any account.</p>
 
