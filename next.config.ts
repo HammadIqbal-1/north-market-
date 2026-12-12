@@ -6,6 +6,7 @@ import pkg from "./package.json";
 // offline PWA is client-driven (Dexie), and Serwist's SW route targets the stable path.
 const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_APP_VERSION: pkg.version },
+  allowedDevOrigins: ["192.168.*.*"], // lets a phone on the same Wi-Fi load the dev server
   turbopack: {
     rules: {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },

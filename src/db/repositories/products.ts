@@ -1,4 +1,5 @@
 import { db } from "@/db/local-db";
+import { applyMovement } from "./movements";
 import { generateInternalEan } from "@/lib/ean13";
 import type { Product } from "@/types/inventory";
 import type { ProductInput } from "@/lib/validation/product";
@@ -40,6 +41,15 @@ export async function saveProduct(input: ProductInput, id?: string, image?: Blob
     return product;
   });
 }
+
+/** A new product and its opening stock in one transaction, so the stock always has a ledger entry and a sync item. */
+export const createProductWithStock = (input: ProductInput, userId: string, stock?: { warehouseId: string; quantity: number }, image?: Blob | null) =>
+  db.transaction("rw", db.products, db.movements, db.stock, db.outbox, async () => {
+    const saved = await saveProduct(input, undefined, image);
+    if (stock && stock.quantity > 0)
+      await applyMovement({ productId: saved.id, warehouseId: stock.warehouseId, type: "opening", quantityDelta: stock.quantity, reason: "Opening stock", userId });
+    return saved;
+  });
 
 /** Resolve a scanned/typed code: exact barcode first, then SKU. Active products only. */
 export async function findByCode(code: string): Promise<Product | undefined> {

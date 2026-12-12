@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Download, Moon, Sun, Volume2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -23,7 +24,7 @@ function Section({ id, title, intro, children }: { id: string; title: string; in
     <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-4">
       <h2 id={`${id}-h`} className="text-xl font-bold tracking-tight">{title}</h2>
       {intro && <p className="mt-0.5 text-sm text-muted">{intro}</p>}
-      <div className="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">{children}</div>
+      <div className="mt-3 divide-y divide-border overflow-hidden card">{children}</div>
     </section>
   );
 }
@@ -52,10 +53,11 @@ const MB = 1024 * 1024;
 
 /** Everything on this device, as one file. Photos are left out (they're large); the server will hold them. */
 async function downloadBackup() {
-  const [products, warehouses, stock, movements, bills, transfers, users] = await Promise.all([
-    db.products.toArray(), db.warehouses.toArray(), db.stock.toArray(), db.movements.toArray(), db.bills.toArray(), db.transfers.toArray(), db.users.toArray(),
+  const [products, warehouses, stock, movements, bills, returns, transfers, users] = await Promise.all([
+    
+    db.products.toArray(), db.warehouses.toArray(), db.stock.toArray(), db.movements.toArray(), db.bills.toArray(), db.returns.toArray(), db.transfers.toArray(), db.users.toArray(),
   ]);
-  const data = { app: "north-inventory", exportedAt: new Date().toISOString(), products: products.map((p) => ({ ...p, image: undefined })), warehouses, stock, movements, bills, transfers, users };
+  const data = { app: "north-inventory", exportedAt: new Date().toISOString(), products: products.map((p) => ({ ...p, image: undefined })), warehouses, stock, movements, bills, returns, transfers, users };
   download(`north-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2), "application/json");
 }
 
@@ -81,9 +83,8 @@ export default function Settings() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Settings</h1>
-      <p className="mt-1 text-muted">These apply to this computer or phone only.</p>
+    <div className="mx-auto max-w-6xl">
+      <PageHero title="Settings" subtitle="These apply to this computer or phone only." />
 
       <div className="mt-6 grid gap-8 md:grid-cols-[12rem_1fr]">
         <nav aria-label="Settings sections" className="-mx-4 flex gap-1 overflow-x-auto px-4 md:sticky md:top-0 md:mx-0 md:flex-col md:self-start md:overflow-visible md:px-0">
@@ -103,7 +104,7 @@ export default function Settings() {
             <TextPref k="shopAddress" label="Address" placeholder={"123 Example Street\nToronto, ON"} multiline />
             <TextPref k="shopPhone" label="Phone" placeholder="(416) 555-0100" />
             <TextPref k="taxNumber" label="Tax number" hint="Shown as “Tax no. …”." placeholder="e.g. 123456789 RT0001" />
-            <TextPref k="receiptFooter" label="Thank-you line" hint="Replaces “Thank you for shopping with North Smart Houses.”" placeholder="Thank you for shopping with North Smart Houses." />
+            <TextPref k="receiptFooter" label="Thank-you line" hint="Replaces “Thank you for shopping with us.”" placeholder="Thank you for shopping with North Smart Houses." />
             <p className="px-4 py-3 text-sm text-muted">Open any bill from Sales → Recent bills to see these lines. They save as you type.</p>
           </Section>
 
@@ -142,7 +143,7 @@ export default function Settings() {
             <Row label="Works offline" hint={app?.offline ? undefined : "Switches on in the installed or production build."}><span className={cn("font-medium", app?.offline ? "text-success" : "text-muted")}>{app === null ? "…" : app.offline ? "Ready" : "Not yet"}</span></Row>
             <Row label="Installed as an app"><span className="font-medium text-muted">{app === null ? "…" : app.installed ? "Yes" : "Running in the browser"}</span></Row>
             <Row label="Signed in as"><span className="text-muted">{name} · {ROLE_LABEL[role]}</span></Row>
-            <Row label="Version"><span className="text-muted">North Inventory 0.1.0</span></Row>
+            <Row label="Version"><span className="text-muted">The North Stock 0.1.0</span></Row>
           </Section>
         </div>
       </div>

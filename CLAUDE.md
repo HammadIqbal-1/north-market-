@@ -5,14 +5,14 @@
 ## Goal
 Offline-first inventory PWA (Next.js App Router) for 2 warehouses, 2 owners + 2 warehouse users.
 Warehouse desktops keep working offline and sync later; owners use it on phones.
-Specs live in `docs/` (requirements.md, frontend.md, backend.md). Brand reference: `docs/image.png`.
+Specs live in `docs/` (requirements.md, frontend.md, backend.md). Brand: "The North Stock" (midnight navy, ice, aurora mint). `docs/image.png` is the old North Smart Houses brand, kept for reference only.
 
 ## Current phase
 Frontend first (layout → screens → Dexie/outbox → sync UI). Backend (Mongo/Route Handlers) comes after.
 
 ## Conventions
 - Package manager: pnpm. Verify with `pnpm typecheck && pnpm lint && pnpm test && pnpm build`.
-- Brand tokens only (`bg-ink`, `text-maple`, `bg-surface`…) from `src/app/globals.css`; no raw hex in components.
+- Brand tokens only (`bg-ink`, `text-maple`, `bg-surface`…) from `src/app/globals.css`; no raw hex in components. Token names are historical: `coral` is the mint accent, `maple` is the alert red, `sage` is positive teal.
   Font: Bricolage Grotesque (ExtraBold for headings).
 - Screens read/write through `src/db/repositories/*`, never Dexie or `fetch` directly.
 - Stock changes: see skill `north-offline-write-path`. Never store a client-supplied balance as truth.

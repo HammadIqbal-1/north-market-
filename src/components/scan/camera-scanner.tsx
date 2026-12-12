@@ -16,7 +16,7 @@ export const useCameraSupported = () => useSyncExternalStore(noopSubscribe, () =
 
 const NATIVE_FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"];
 const REPEAT_MS = 2000; // ignore the same code while the item is still in frame
-const MAX_WIDTH = 960; // downscale frames before decoding; plenty for retail barcodes
+const MAX_WIDTH = 1280; // downscale frames before decoding; a printed 2 to 3 px/module barcode needs more than 960 on a phone
 
 type Detect = (video: HTMLVideoElement) => Promise<string | undefined>;
 
@@ -48,6 +48,7 @@ export function CameraScanner({ open, onClose, onScan }: { open: boolean; onClos
   const video = useRef<HTMLVideoElement>(null);
   const onScanRef = useRef(onScan);
   const [error, setError] = useState("");
+  const [stuck, setStuck] = useState(false);
   useEffect(() => { onScanRef.current = onScan; });
 
   useEffect(() => {
@@ -60,10 +61,13 @@ export function CameraScanner({ open, onClose, onScan }: { open: boolean; onClos
     let timer: ReturnType<typeof setInterval> | undefined;
     let cancelled = false;
     const last = { code: "", at: 0 };
+    const hint = setTimeout(() => setStuck(true), 8000); // nothing read yet: tell them how to help the camera
 
     (async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+        // Small barcodes need the lens to keep refocusing; not every phone allows it, so failure is fine.
+        await stream.getVideoTracks()[0]?.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] }).catch(() => {});
         if (cancelled || !video.current) return stream.getTracks().forEach((t) => t.stop());
         video.current.srcObject = stream;
         await video.current.play();
@@ -78,6 +82,8 @@ export function CameraScanner({ open, onClose, onScan }: { open: boolean; onClos
           if (code && (code !== last.code || Date.now() - last.at > REPEAT_MS)) {
             last.code = code;
             last.at = Date.now();
+            clearTimeout(hint);
+            setStuck(false);
             onScanRef.current(code);
           }
         }, 250);
@@ -88,6 +94,8 @@ export function CameraScanner({ open, onClose, onScan }: { open: boolean; onClos
 
     return () => {
       cancelled = true;
+      setStuck(false);
+      clearTimeout(hint);
       clearInterval(timer);
       stream?.getTracks().forEach((t) => t.stop());
     };
@@ -96,7 +104,7 @@ export function CameraScanner({ open, onClose, onScan }: { open: boolean; onClos
   return (
     <dialog ref={dialog} onClose={onClose} aria-label="Camera scanner" className="m-auto w-[min(92vw,28rem)] rounded-2xl bg-background p-4 text-foreground backdrop:bg-scrim">
       <video ref={video} muted playsInline className="aspect-[4/3] w-full rounded-lg bg-chrome object-cover" />
-      <p className="mt-3 text-sm text-muted" role={error ? "alert" : "status"}>{error || "Point the camera at a barcode. Each item is added as it's read."}</p>
+      <p className="mt-3 text-sm text-muted" role={error ? "alert" : "status"}>{error || (stuck ? "Not reading yet. Hold the phone 15 to 25 cm away, keep the barcode flat and fill the frame, and avoid glare. A barcode on another screen is hard to read: use a printed receipt." : "Point the camera at a barcode. Each item is added as it's read.")}</p>
       <Button type="button" size="lg" className="mt-3 w-full" onClick={onClose}>Done</Button>
     </dialog>
   );
