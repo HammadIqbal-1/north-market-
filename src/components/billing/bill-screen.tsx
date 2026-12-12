@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Printer, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -17,7 +18,7 @@ import { useCan, useSession } from "@/features/auth/session";
 import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
 import { useProducts } from "@/features/products/use-products";
 import { beep } from "@/lib/beep";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { formatDateTime, formatMoney, formatTotal } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Bill, BillKind } from "@/types/inventory";
 
@@ -43,6 +44,12 @@ export function BillScreen({ kind }: { kind: BillKind }) {
     () => db.bills.where("[kind+clientCreatedAt]").between([kind, 0], [kind, Infinity]).reverse().filter((b) => allBills || b.createdBy === userId).limit(8).toArray(),
     [kind, allBills, userId],
   );
+
+  const today = useLiveQuery(async () => {
+    const from = new Date().setHours(0, 0, 0, 0);
+    const bills = await db.bills.where("[kind+clientCreatedAt]").between([kind, from], [kind, Infinity]).filter((b) => b.warehouseId === warehouse?.id && (allBills || b.createdBy === userId)).toArray();
+    return { total: bills.reduce((n, b) => n + b.total, 0), bills: bills.length, units: bills.reduce((n, b) => n + b.lines.reduce((m, l) => m + l.quantity, 0), 0) };
+  }, [kind, warehouse?.id, allBills, userId]);
 
   const byId = new Map((rows ?? []).map((p) => [p.id, p]));
   const lines = cart.flatMap((c) => {
@@ -87,7 +94,7 @@ export function BillScreen({ kind }: { kind: BillKind }) {
       // Actions sit above the bill on phones and beside it (sticky) on desktop, so a long bill never pushes them off screen.
       <div className="mx-auto grid max-w-3xl gap-4 md:grid-cols-[22rem_1fr] md:items-start md:gap-8 print:block">
         <Receipt bill={receipt} servedBy={receipt.createdBy === userId ? name : receipt.createdBy} />
-        <aside className="order-first rounded-lg border border-border bg-surface p-4 md:sticky md:top-0 md:order-none print:hidden">
+        <aside className="order-first card p-4 md:sticky md:top-0 md:order-none print:hidden">
           <p className="text-sm text-muted">{receipt.kind === "sale" ? "Sale" : "Purchase"} {receipt.billNo}</p>
           <p className="text-3xl font-extrabold tracking-tight tabular-nums">{formatMoney(receipt.total)}</p>
           <p role="status" className="mt-1"><SyncBadge state={receipt.sync} /></p>
@@ -101,9 +108,9 @@ export function BillScreen({ kind }: { kind: BillKind }) {
     );
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">{copy.title}</h1>
-      <p className="mt-1 text-muted">{warehouse ? `Stock ${copy.stock} in ${warehouse.name}.` : "Add a warehouse to get started."}</p>
+    <div className="mx-auto max-w-6xl">
+      <PageHero title={copy.title} subtitle={warehouse ? `Stock ${copy.stock} in ${warehouse.name}.` : "Add a warehouse to get started."}
+        stats={[[kind === "sale" ? "Sold today" : "Received today", formatTotal(today?.total ?? 0)], ["Bills today", String(today?.bills ?? 0)], [kind === "sale" ? "Units sold today" : "Units received today", String(today?.units ?? 0)], ["In stock here", String(rows?.reduce((n, r) => n + r.inWarehouse, 0) ?? 0)]]} />
 
       <div className="mt-5 grid gap-6 lg:grid-cols-[1fr_22rem]">
         <div>
@@ -113,7 +120,7 @@ export function BillScreen({ kind }: { kind: BillKind }) {
           {lines.length === 0 ? (
             <p className="mt-6 rounded-lg border border-dashed border-border p-8 text-center text-muted">{copy.empty}</p>
           ) : (
-            <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+            <ul className="mt-2 divide-y divide-border overflow-hidden card">
               {lines.map((l) => (
                 <li key={l.productId} className="flex items-center gap-3 p-3 md:p-4">
                   <span className="min-w-0 flex-1">
@@ -131,7 +138,7 @@ export function BillScreen({ kind }: { kind: BillKind }) {
         </div>
 
         <aside className="space-y-4">
-          <div className="sticky bottom-[4.5rem] rounded-lg border border-border bg-surface p-4 shadow-[0_-8px_16px_-12px_rgba(31,42,51,0.35)] lg:static lg:shadow-none">
+          <div className="sticky bottom-[4.5rem] card p-4 shadow-[0_-8px_16px_-12px_rgba(31,42,51,0.35)] lg:static lg:shadow-none">
             <div className="flex items-baseline justify-between">
               <span className="text-muted">{units} {units === 1 ? "item" : "items"}</span>
               <span className="text-3xl font-extrabold tabular-nums">{formatMoney(total)}</span>
@@ -140,7 +147,7 @@ export function BillScreen({ kind }: { kind: BillKind }) {
             {lines.length > 0 && <Button size="lg" variant="secondary" className="mt-2 w-full" onClick={() => setCart([])}>Clear bill</Button>}
           </div>
 
-          <section aria-labelledby="recent-bills" className="rounded-lg border border-border bg-surface p-4">
+          <section aria-labelledby="recent-bills" className="card p-4">
             <h2 id="recent-bills" className="text-lg font-bold">Recent bills</h2>
             {!recent || recent.length === 0 ? (
               <p className="mt-2 text-sm text-muted">No bills yet on this device.</p>

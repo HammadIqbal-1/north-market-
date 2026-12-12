@@ -1,4 +1,4 @@
-import { Boxes, ChartColumn, LayoutDashboard, Package, Receipt, Settings, ShoppingCart, Truck, Users, Warehouse } from "lucide-react";
+import { Boxes, ChartColumn, LayoutDashboard, Package, Receipt, Settings, ShoppingCart, Truck, Undo2, Users, Warehouse } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Role } from "@/types/inventory";
 
@@ -21,6 +21,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: admin, primary: admin },
       { href: "/sales", label: "Sales", icon: ShoppingCart, roles: all, primary: ["warehouse"] },
+      { href: "/returns", label: "Returns", icon: Undo2, roles: all },
       { href: "/inventory", label: "Inventory", icon: Boxes, roles: all, primary: all },
       { href: "/transfers", label: "Transfers", icon: Truck, roles: admin, primary: admin },
       { href: "/purchases", label: "Purchases", icon: Receipt, roles: admin },

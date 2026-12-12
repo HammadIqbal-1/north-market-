@@ -1,4 +1,4 @@
-import type { Bill, Product, StockBalance, Warehouse } from "@/types/inventory";
+import type { Bill, Product, SalesReturn, StockBalance, Warehouse } from "@/types/inventory";
 
 const DAY = 86_400_000;
 const startOfDay = (ts: number) => new Date(ts).setHours(0, 0, 0, 0);
@@ -56,7 +56,7 @@ export function valuation(rows: StockRow[], warehouses: Warehouse[]) {
 export interface Totals { bills: number; units: number; total: number }
 
 /** Sales and purchases over the last `days` days (today included), optionally for one warehouse. */
-export function salesAndPurchases(bills: Bill[], opts: { days: number; warehouseId?: string; now?: number }) {
+export function salesAndPurchases(bills: Bill[], opts: { days: number; warehouseId?: string; now?: number; returns?: SalesReturn[] }) {
   const now = opts.now ?? Date.now();
   const first = startOfDay(now) - (opts.days - 1) * DAY;
   const daily = Array.from({ length: opts.days }, (_, i) => ({ day: first + i * DAY, sales: 0, purchases: 0, salesUnits: 0, purchaseUnits: 0 }));
@@ -81,7 +81,20 @@ export function salesAndPurchases(bills: Bill[], opts: { days: number; warehouse
       day.purchases += b.total; day.purchaseUnits += units;
     }
   }
-  return { sales, purchases, daily, top: [...top.values()].sort((a, b) => b.revenue - a.revenue) };
+  // Refunds come off sales, whether or not the pieces went back on the shelf.
+  let refunded = 0;
+  for (const r of opts.returns ?? []) {
+    if (r.clientCreatedAt < first || (opts.warehouseId && r.warehouseId !== opts.warehouseId)) continue;
+    const day = daily[Math.floor((startOfDay(r.clientCreatedAt) - first) / DAY)];
+    if (!day) continue;
+    const units = r.lines.reduce((n, l) => n + l.quantity, 0);
+    refunded += r.total; sales.total -= r.total; sales.units -= units; day.sales -= r.total; day.salesUnits -= units;
+    for (const l of r.lines) {
+      const x = top.get(l.productId);
+      if (x) top.set(l.productId, { ...x, units: x.units - l.quantity, revenue: x.revenue - l.quantity * l.unitPrice });
+    }
+  }
+  return { sales, purchases, daily, refunded, top: [...top.values()].sort((a, b) => b.revenue - a.revenue) };
 }
 
 /** CSV that opens cleanly in Excel: quoted cells, and a BOM so accents survive. */

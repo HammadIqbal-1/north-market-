@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { Bill, Product, StockBalance, Warehouse } from "@/types/inventory";
+import type { Bill, Product, SalesReturn, StockBalance, Warehouse } from "@/types/inventory";
 import { lowStock, salesAndPurchases, stockReport, toCsv, valuation } from "./reports";
 
 const p = (id: string, category: string, cost: number, price: number, reorderLevel: number, active = true): Product =>
@@ -47,6 +47,21 @@ it("sales and purchases: totals, window, warehouse filter, top products", () => 
   expect(all.top[0]).toMatchObject({ units: 3, revenue: 30 });
   expect(salesAndPurchases(bills, { days: 7, warehouseId: "w1", now }).sales.total).toBe(20);
   expect(salesAndPurchases(bills, { days: 90, now }).sales.bills).toBe(3);
+});
+
+it("sales are shown net of refunds, within the window and warehouse", () => {
+  const bills = [bill("sale", 0, "w1", 2, 10)];
+  const ret = (daysAgo: number, warehouseId: string, quantity: number): SalesReturn => ({
+    id: `r${daysAgo}${warehouseId}`, returnNo: "R", billId: "x", billNo: "S", warehouseId, reason: "other", restock: true, createdBy: "u", sync: "pending", total: quantity * 10,
+    clientCreatedAt: now - daysAgo * 86_400_000, lines: [{ productId: "p", name: "P", sku: "p", quantity, unitPrice: 10 }],
+  });
+  const returns = [ret(0, "w1", 1), ret(0, "w2", 1), ret(40, "w1", 1)];
+  const net = salesAndPurchases(bills, { days: 7, now, returns });
+  expect(net.sales).toEqual({ bills: 1, units: 0, total: 0 }); // 2 sold, 2 returned in the window (the 40-day-old return is outside it)
+  expect(net.refunded).toBe(20);
+  const w1 = salesAndPurchases(bills, { days: 7, warehouseId: "w1", now, returns });
+  expect(w1).toMatchObject({ refunded: 10, sales: { total: 10, units: 1 } });
+  expect(w1.daily[6].sales).toBe(10);
 });
 
 it("csv: quotes cells and escapes quotes", () => {
