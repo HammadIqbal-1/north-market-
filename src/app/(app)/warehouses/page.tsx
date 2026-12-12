@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useRouter } from "next/navigation";
 import { Plus, TriangleAlert, Warehouse as WarehouseIcon } from "lucide-react";
@@ -81,14 +82,11 @@ export default function Warehouses() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Warehouses</h1>
-          <p className="mt-1 text-muted">Where your stock lives. Stock is counted per warehouse.</p>
-        </div>
-        <Button onClick={() => setForm({ name: "", code: "" })}><Plus aria-hidden className="size-5" />Add warehouse</Button>
-      </div>
+    <div className="mx-auto max-w-6xl">
+      <PageHero title="Warehouses" subtitle="Where your stock lives. Stock is counted per warehouse."
+        actions={<Button variant="light" onClick={() => setForm({ name: "", code: "" })}><Plus aria-hidden className="size-5" />Add warehouse</Button>}
+        stats={data && [["Active warehouses", String(data.warehouses.filter((w) => w.active).length)], ["Units held", String([...data.stats.values()].reduce((n, s) => n + s.units, 0))],
+          ["Stock value", formatTotal([...data.stats.values()].reduce((n, s) => n + s.value, 0))], ["Open transfers", String([...data.stats.values()].reduce((n, s) => n + s.open, 0))]]} />
 
       {data === undefined ? (
         <p className="mt-8 text-muted">Loading warehouses…</p>
@@ -99,7 +97,7 @@ export default function Warehouses() {
           {data.warehouses.map((w) => {
             const s = data.stats.get(w.id)!;
             return (
-              <li key={w.id} className={cn("rounded-lg border border-border bg-surface p-5", !w.active && "opacity-75")}>
+              <li key={w.id} className={cn("card p-5", !w.active && "opacity-75")}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-sand text-ink"><WarehouseIcon aria-hidden className="size-5" /></span>

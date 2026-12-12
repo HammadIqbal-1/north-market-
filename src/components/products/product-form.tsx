@@ -7,7 +7,9 @@ import { ProductThumb } from "@/components/products/product-thumb";
 import { CameraScanner, useCameraSupported } from "@/components/scan/camera-scanner";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
-import { DuplicateBarcodeError, DuplicateSkuError, newUniqueBarcode, saveProduct } from "@/db/repositories/products";
+import { createProductWithStock, DuplicateBarcodeError, DuplicateSkuError, newUniqueBarcode, saveProduct } from "@/db/repositories/products";
+import { useSession } from "@/features/auth/session";
+import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
 import { shrinkImage } from "@/lib/image";
 import { productSchema } from "@/lib/validation/product";
 import { z } from "zod";
@@ -17,6 +19,8 @@ type Errors = Partial<Record<string, string>>;
 
 export function ProductForm({ product, readOnly = false, hideCost = false, categories = [] }: { product?: Product; readOnly?: boolean; hideCost?: boolean; categories?: string[] }) {
   const router = useRouter();
+  const { id: userId } = useSession();
+  const { active: warehouse } = useActiveWarehouse();
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -50,10 +54,15 @@ export function ProductForm({ product, readOnly = false, hideCost = false, categ
       const fe = z.flattenError(parsed.error).fieldErrors as Record<string, string[]>;
       return setErrors(Object.fromEntries(Object.entries(fe).map(([k, v]) => [k, v[0]])));
     }
+    const qtyText = String(f.get("openingStock") ?? "").trim();
+    const quantity = qtyText === "" ? 0 : Number(qtyText);
+    if (!product && (!Number.isInteger(quantity) || quantity < 0)) return setErrors({ openingStock: "Use a whole number, 0 or more" });
     setErrors({});
     setSaving(true);
     try {
-      const saved = await saveProduct(parsed.data, product?.id, photo?.blob);
+      const saved = product
+        ? await saveProduct(parsed.data, product.id, photo?.blob)
+        : await createProductWithStock(parsed.data, userId, warehouse ? { warehouseId: warehouse.id, quantity } : undefined, photo?.blob);
       if (product) setSaved(true);
       else router.replace(`/products/${saved.id}`);
     } catch (err) {
@@ -65,7 +74,7 @@ export function ProductForm({ product, readOnly = false, hideCost = false, categ
 
   const common = { readOnly, onChange: () => setSaved(false) };
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4 rounded-lg border border-border bg-surface p-4 md:p-6">
+    <form onSubmit={onSubmit} noValidate className="space-y-4 card p-4 md:p-6">
       <div className="flex items-center gap-4">
         <ProductThumb product={{ id: product?.id ?? "new", name: product?.name || "New", image: shown ?? undefined, updatedAt: photo?.at ?? product?.updatedAt ?? 0 }} className="size-24 text-3xl" />
         {!readOnly && (
@@ -95,6 +104,9 @@ export function ProductForm({ product, readOnly = false, hideCost = false, categ
         </div>
         <TextField label="Category" name="category" defaultValue={product?.category} error={errors.category} list="categories" autoComplete="off" {...common} />
         <datalist id="categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+        {!product && warehouse && (
+          <TextField label={`Pieces in stock in ${warehouse.name}`} name="openingStock" defaultValue="0" error={errors.openingStock} inputMode="numeric" hint="How many you have right now. You can change it later with Stock in, Stock out or Adjust." autoComplete="off" />
+        )}
         <TextField label="Low-stock level" name="reorderLevel" defaultValue={product?.reorderLevel} error={errors.reorderLevel} inputMode="numeric" hint="Flag the product when combined stock reaches this number." {...common} />
         {!hideCost && <TextField label="Purchase cost" name="purchasePrice" defaultValue={product?.purchasePrice} error={errors.purchasePrice} inputMode="decimal" {...common} />}
         <TextField label="Selling price" name="sellingPrice" defaultValue={product?.sellingPrice} error={errors.sellingPrice} inputMode="decimal" {...common} />

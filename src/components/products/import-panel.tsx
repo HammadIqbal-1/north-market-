@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import Link from "next/link";
 import { useState } from "react";
@@ -61,19 +62,16 @@ export function ImportPanel({ wizard = false }: { wizard?: boolean }) {
   const importable = count("ready") + count("note");
 
   return (
-    <div className={wizard ? "" : "mx-auto max-w-4xl"}>
+    <div className={wizard ? "" : "mx-auto max-w-6xl"}>
       {!wizard && (
-        <>
-          <Link href="/products" className="text-sm text-muted">← Products</Link>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight">Import products</h1>
-        </>
+        <PageHero back={<Link href="/products" className="text-sm opacity-80">← Products</Link>} title="Import products" />
       )}
       <p className="mt-1 text-muted">Upload an .xlsx, .csv or .xml file. It is read on this device, so it works offline. Nothing is saved until you press Import.</p>
       <p className="mt-2 text-sm text-muted">Columns: Name and SKU (required), Barcode, Category, Cost, Price, Low-stock level, and one quantity column per warehouse named after it (for example “WH1”). Products whose SKU already exists are skipped.</p>
 
       <label className="mt-5 block text-sm font-medium">
         Choose a file
-        <input type="file" accept=".xlsx,.csv,.xml" onChange={(e) => void onFile(e.target.files?.[0])} className="mt-1.5 block w-full rounded-lg border border-border bg-surface p-2.5 text-base" />
+        <input type="file" accept=".xlsx,.csv,.xml" onChange={(e) => void onFile(e.target.files?.[0])} className="mt-1.5 block w-full card p-2.5 text-base" />
       </label>
       {error && <p role="alert" className="mt-3 text-sm font-medium text-maple">{error}</p>}
 
@@ -81,7 +79,7 @@ export function ImportPanel({ wizard = false }: { wizard?: boolean }) {
         <section className="mt-6" aria-live="polite">
           {missing.length > 0 && <p role="alert" className="mb-3 text-sm font-medium text-maple">No column found for: {missing.join(", ")}. Check the first row of your file.</p>}
           <p className="font-semibold">{drafts.length} rows: {importable} can be imported, {count("exists")} skipped, {count("error")} cannot be imported.</p>
-          <div className="mt-3 max-h-96 overflow-auto rounded-lg border border-border bg-surface">
+          <div className="mt-3 max-h-96 overflow-auto card">
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 border-b border-border bg-surface text-muted"><tr><th className="p-2.5">Row</th><th className="p-2.5">Name</th><th className="p-2.5">SKU</th><th className="p-2.5">Result</th></tr></thead>
               <tbody className="divide-y divide-border">
@@ -102,7 +100,7 @@ export function ImportPanel({ wizard = false }: { wizard?: boolean }) {
       )}
 
       {result && (
-        <section className="mt-6 rounded-lg border border-border bg-surface p-4" aria-live="polite">
+        <section className="mt-6 card p-4" aria-live="polite">
           <p className="font-semibold">Saved on this device: {result.imported} products imported{result.failed.length > 0 && `, ${result.failed.length} rows not imported`}.</p>
           {result.failed.length > 0 && <Button variant="secondary" className="mt-3" onClick={() => downloadFailed(result.failed)}>Download the rows not imported</Button>}
         </section>

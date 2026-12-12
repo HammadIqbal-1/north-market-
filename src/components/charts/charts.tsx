@@ -52,14 +52,14 @@ export function Columns({ data, aLabel, bLabel }: { data: { day: number; a: numb
               className={cn("flex h-full min-w-0 flex-1 cursor-pointer items-end justify-center gap-px rounded-sm transition-colors", active === i && "bg-ink/10")}
             >
               <span className="w-1/2 max-w-3 rounded-t-sm bg-sage transition-[height]" style={{ height: `${(d.a / top) * 100}%` }} />
-              <span className="w-1/2 max-w-3 rounded-t-sm bg-ink transition-[height]" style={{ height: `${(d.b / top) * 100}%` }} />
+              <span className="w-1/2 max-w-3 rounded-t-sm bg-coral transition-[height]" style={{ height: `${(d.b / top) * 100}%` }} />
             </button>
           ))}
         </div>
       </div>
       <div className="mt-1.5 ml-8 flex justify-between text-xs text-muted"><span>{new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric" }).format(data[0].day)}</span><span>Today</span></div>
       <figcaption className="mt-3 flex flex-wrap gap-2 text-sm">
-        {([["a", aLabel, "bg-sage"], ["b", bLabel, "bg-ink"]] as const).map(([k, label, bg]) => (
+        {([["a", aLabel, "bg-sage"], ["b", bLabel, "bg-coral"]] as const).map(([k, label, bg]) => (
           <button key={k} type="button" aria-pressed={!off[k]} onClick={() => setOff({ ...off, [k]: !off[k] })}
             className={cn("flex min-h-9 items-center gap-2 rounded-full border border-border px-3", off[k] ? "text-muted line-through" : "bg-surface")}>
             <i className={cn("size-3 rounded-sm", bg, off[k] && "opacity-30")} />{label} <b className="tabular-nums">{sum(k)}</b>

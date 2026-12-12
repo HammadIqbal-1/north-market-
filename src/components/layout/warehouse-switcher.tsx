@@ -6,7 +6,7 @@ import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
 export function WarehouseSwitcher() {
   const { warehouses, active, select, loading } = useActiveWarehouse();
   return (
-    <label className="relative inline-flex h-11 min-w-0 items-center gap-2 rounded-lg border border-border bg-surface pr-9 pl-3 text-sm font-semibold">
+    <label className="relative inline-flex h-11 min-w-0 items-center gap-2 card pr-9 pl-3 text-sm font-semibold">
       <Warehouse aria-hidden className="size-4 shrink-0 text-muted" />
       <span className="sr-only">Active warehouse</span>
       <select

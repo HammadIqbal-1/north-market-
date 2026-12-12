@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Product, StockMovement } from "@/types/inventory";
-import { buildDashboard } from "./dashboard";
+import { buildDashboard, netSold } from "./dashboard";
 
 const now = new Date(2026, 5, 15, 12).getTime();
 const p = (id: string, cost: number, sell: number, reorder: number, category = "A", active = true): Product =>
@@ -27,4 +27,11 @@ it("buckets stock in/out by day and ignores transfers and old movements", () => 
   expect(d.daily.at(-1)).toMatchObject({ in: 5, out: 2 });
   expect(d.daily.at(-4)).toMatchObject({ in: 0, out: 1 });
   expect(d.daily.reduce((n, x) => n + x.in, 0)).toBe(5);
+});
+
+it("customer returns come off stock out, per day and per product", () => {
+  const ms = [mv("stock_out", -20, 0), mv("return", 10, 0)];
+  expect(buildDashboard([p("a", 1, 2, 0)], [], [], ms, now).daily.at(-1)).toMatchObject({ in: 0, out: 10 });
+  expect(netSold(ms).get("a")).toBe(10);
+  expect(netSold([mv("return", 5, 0)]).get("a")).toBeUndefined(); // a return of an older sale never makes the pace negative
 });

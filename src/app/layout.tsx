@@ -7,13 +7,13 @@ import "./globals.css";
 const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "North Inventory", template: "%s · North Inventory" },
-  description: "Offline-first inventory for North Smart Houses.",
-  appleWebApp: { capable: true, title: "North Inventory", statusBarStyle: "black-translucent" },
+  title: { default: "The North Stock", template: "%s · The North Stock" },
+  description: "Offline-first stock control for your warehouses.",
+  appleWebApp: { capable: true, title: "The North Stock", statusBarStyle: "black-translucent" },
   icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
-export const viewport: Viewport = { themeColor: "#1F2A33", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#0B1B2E", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

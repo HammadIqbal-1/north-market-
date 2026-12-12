@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Search } from "lucide-react";
 import { useState } from "react";
@@ -33,9 +34,9 @@ export default function Movements() {
   const shown = rows?.filter(({ m, product }) => (!type || m.type === type) && (!q || product.toLowerCase().includes(q) || (m.reference ?? "").toLowerCase().includes(q)));
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Inventory</h1>
-      <p className="mt-1 text-muted">{warehouse ? `Every stock change in ${warehouse.name}, newest first.` : "Add a warehouse to get started."}</p>
+    <div className="mx-auto max-w-6xl">
+      <PageHero title="Inventory" subtitle={warehouse ? `Every stock change in ${warehouse.name}, newest first.` : "Add a warehouse to get started."}
+        stats={[["Changes shown", String(shown?.length ?? 0)], ["Units in", String(shown?.reduce((n, { m }) => n + Math.max(0, m.quantityDelta), 0) ?? 0)], ["Units out", String(shown?.reduce((n, { m }) => n + Math.max(0, -m.quantityDelta), 0) ?? 0)]]} />
       <InventoryTabs />
 
       <div className="mt-5 flex flex-col gap-3 md:flex-row">
@@ -59,7 +60,7 @@ export default function Movements() {
         <p className="mt-8 text-muted">{rows?.length ? "No movements match these filters." : "No movements yet. Stock in, out, adjustments, bills and transfers will appear here."}</p>
       ) : (
         <>
-          <ul className="mt-5 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+          <ul className="mt-5 divide-y divide-border overflow-hidden card">
             {shown.map(({ m, product }) => (
               <li key={m.transactionId} className="flex items-center justify-between gap-3 p-4">
                 <span className="min-w-0">

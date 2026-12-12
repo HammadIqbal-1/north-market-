@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { LogoMark } from "@/components/brand/logo";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import { BottomNav } from "@/components/navigation/bottom-nav";
@@ -36,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Sidebar role={role} />
       <div className="flex min-w-0 flex-1 flex-col md:min-h-0">
         <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-background/95 px-4 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-none md:px-8">
-          <Image src="/brand/north-app-icon.svg" alt="North Smart Houses" width={36} height={36} className="size-9 rounded-lg md:hidden" />
+          <LogoMark className="md:hidden" />
           <WarehouseSwitcher />
           <div className="ml-auto flex items-center gap-3">
             <StatusPill />

@@ -121,7 +121,7 @@ function Form({ product, initialOp, warehouse, userId, onClose, onSaved }: Omit<
           />
         </>
       ) : (
-        <div className="rounded-lg border border-border bg-surface p-4" role="alert">
+        <div className="card p-4" role="alert">
           <p className="font-semibold">Confirm adjustment in {warehouse.name}</p>
           <p className="mt-1 flex items-center gap-2 text-2xl font-extrabold tabular-nums">
             {current} <ArrowRight aria-label="to" className="size-5 text-muted" /> {current + review} <span className={review < 0 ? "text-maple" : "text-success"}>({review > 0 ? "+" : ""}{review})</span>

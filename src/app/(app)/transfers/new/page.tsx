@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHero } from "@/components/ui/page-hero";
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -75,7 +76,7 @@ export default function NewTransfer() {
   const select = cn(inputClass, "mt-1.5");
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">New transfer</h1>
+      <PageHero title="New transfer" />
 
       <div className="mt-5 grid grid-cols-2 gap-3">
         <label className="block text-sm font-medium">From
@@ -94,7 +95,7 @@ export default function NewTransfer() {
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search products in this warehouse" className={select} />
         </label>
         {matches.length > 0 && (
-          <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+          <ul className="mt-2 divide-y divide-border overflow-hidden card">
             {matches.map((p) => (
               <li key={p.id}>
                 <button type="button" onClick={() => { add(p.id, p.name); setQuery(""); }} className="flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left hover:bg-sand/50">
@@ -110,7 +111,7 @@ export default function NewTransfer() {
       {lines.length === 0 ? (
         <p className="mt-6 rounded-lg border border-dashed border-border p-8 text-center text-muted">Scan, type or search to add the products you&apos;re moving.</p>
       ) : (
-        <ul className="mt-6 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+        <ul className="mt-6 divide-y divide-border overflow-hidden card">
           {lines.map((l) => (
             <li key={l.productId} className="flex items-center gap-3 p-3 md:p-4">
               <span className="min-w-0 flex-1">

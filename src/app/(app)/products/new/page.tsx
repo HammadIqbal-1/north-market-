@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ProductForm } from "@/components/products/product-form";
 import { db } from "@/db/local-db";
@@ -11,7 +12,8 @@ export default function NewProduct() {
   if (role !== "owner") return <p className="text-muted">Only owners can add products.</p>;
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="mb-5 text-3xl font-extrabold tracking-tight">New product</h1>
+      <PageHero title="New product" />
+      <div className="mt-5" />
       <ProductForm categories={categories} />
     </div>
   );

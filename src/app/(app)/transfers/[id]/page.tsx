@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowRight } from "lucide-react";
 import { useParams } from "next/navigation";
@@ -59,17 +60,15 @@ export default function TransferDetail() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
+      <PageHero title={t.number} subtitle={<span className="flex items-center gap-2 text-lg font-medium">{name(t.sourceId)}<ArrowRight aria-label="to" className="size-5" />{name(t.destinationId)}</span>}>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-extrabold tracking-tight">{t.number}</h1>
           <TransferStatusBadge status={t.status} />
           {t.sync !== "synced" && <SyncBadge state={t.sync} />}
         </div>
-        <p className="mt-2 flex items-center gap-2 text-lg font-medium">{name(t.sourceId)}<ArrowRight aria-label="to" className="size-5 text-muted" />{name(t.destinationId)}</p>
-      </div>
+      </PageHero>
 
       {t.sync !== "synced" && (
-        <p role="status" className="rounded-lg border border-border bg-surface p-3 text-sm">
+        <p role="status" className="card p-3 text-sm">
           Saved on this device. {t.status === "dispatched" ? name(t.destinationId) : "The other warehouse"} will see this once it syncs.
         </p>
       )}
@@ -80,7 +79,7 @@ export default function TransferDetail() {
 
       <section aria-labelledby="lines">
         <h2 id="lines" className="pb-2 text-lg font-bold">Products</h2>
-        <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+        <ul className="divide-y divide-border card">
           {t.lines.map((l) => (
             <li key={l.productId} className="flex items-center justify-between gap-3 p-4">
               <span><span className="block font-medium">{l.name}</span><span className="block text-sm text-muted">{l.sku}</span></span>
@@ -112,7 +111,7 @@ export default function TransferDetail() {
 
       <section aria-labelledby="history">
         <h2 id="history" className="pb-2 text-lg font-bold">History</h2>
-        <ol className="divide-y divide-border rounded-lg border border-border bg-surface">
+        <ol className="divide-y divide-border card">
           {events.map(([label, at, by]) => (
             <li key={label} className="flex justify-between gap-3 p-4"><span className="font-medium">{label}</span><span className="text-sm text-muted">{formatDateTime(at)}{by ? ` · ${by === userId ? "You" : by}` : ""}</span></li>
           ))}

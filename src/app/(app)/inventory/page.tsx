@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHero } from "@/components/ui/page-hero";
 import { LayoutGrid, List, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -58,21 +59,11 @@ export default function Inventory() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Inventory</h1>
-      <p className="mt-1 text-muted">{warehouse ? `What ${warehouse.name} holds${seeCost ? ", what it cost and what it is worth" : ""}.` : "Add a warehouse to get started."}</p>
+      <PageHero title="Inventory" subtitle={warehouse ? `What ${warehouse.name} holds${seeCost ? ", what it cost and what it is worth" : ""}.` : "Add a warehouse to get started."} stats={stats as [string, string | undefined][]} />
       {canAdjust && <InventoryTabs />}
 
-      <dl className={cn("mt-5 grid grid-cols-2 gap-3", seeCost ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
-        {stats.map(([label, value]) => (
-          <div key={label} className="rounded-lg border border-border bg-surface p-4">
-            <dt className="text-sm text-muted">{label}</dt>
-            <dd className="mt-0.5 truncate text-2xl font-extrabold tabular-nums">{value ?? "–"}</dd>
-          </div>
-        ))}
-      </dl>
-
       {notice && (
-        <p role="status" className="mt-4 rounded-lg border border-border bg-surface p-3 text-sm font-medium text-success">
+        <p role="status" className="mt-4 card p-3 text-sm font-medium text-success">
           {notice} <Link href="/inventory/movements" className="underline">See movements</Link>
         </p>
       )}
@@ -125,7 +116,7 @@ export default function Inventory() {
       ) : (
         <>
           {view === "list" && (
-            <table className="mt-5 hidden w-full overflow-hidden rounded-lg border border-border bg-surface text-left md:table">
+            <table className="mt-5 hidden w-full overflow-hidden card text-left md:table">
               <thead className="border-b border-border text-sm text-muted">
                 <tr>
                   <th className="p-3 font-medium">Product</th>
@@ -167,7 +158,7 @@ export default function Inventory() {
           {/* Cards: the only layout on phones, and the grid view elsewhere. */}
           <ul className={cn("mt-5 grid gap-3", view === "list" ? "md:hidden" : "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 sm:gap-4")}>
             {rows.map((p) => (
-              <li key={p.id} className="flex flex-col rounded-lg border border-border bg-surface p-3">
+              <li key={p.id} className="flex flex-col card p-3">
                 <Link href={`/products/${p.id}`} className={cn("flex gap-3", view === "grid" && "sm:flex-col")}>
                   <ProductThumb product={p} className={cn("size-20 text-xl", view === "grid" && "sm:aspect-square sm:size-auto sm:text-4xl")} />
                   <span className="min-w-0 flex-1">

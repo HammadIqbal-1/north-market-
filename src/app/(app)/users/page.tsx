@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Plus } from "lucide-react";
 import { useState } from "react";
@@ -75,15 +76,11 @@ export default function Users() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Users</h1>
-          <p className="mt-1 text-muted">Who can sign in, and which warehouse each person works in.</p>
-        </div>
-        <Button onClick={() => setForm({ name: "", username: "", role: "warehouse", warehouseIds: [] })}><Plus aria-hidden className="size-5" />Add user</Button>
-      </div>
-      <p className="mt-4 rounded-lg border border-border bg-surface p-3 text-sm text-muted">
+    <div className="mx-auto max-w-6xl">
+      <PageHero title="Users" subtitle="Who can sign in, and which warehouse each person works in."
+        actions={<Button variant="light" onClick={() => setForm({ name: "", username: "", role: "warehouse", warehouseIds: [] })}><Plus aria-hidden className="size-5" />Add user</Button>}
+        stats={data && [["People", String(data.users.length)], ["Owners", String(data.users.filter((u) => u.role === "owner").length)], ["Warehouse staff", String(data.users.filter((u) => u.role === "warehouse").length)], ["Switched off", String(data.users.filter((u) => !u.active).length)]]} />
+      <p className="mt-4 card p-3 text-sm text-muted">
         Each person signs in with their own account, even on a shared warehouse computer. Passwords are set on the server once it goes live. Disabling an account blocks sign-in but keeps their history.
       </p>
 
@@ -92,7 +89,7 @@ export default function Users() {
       ) : data.users.length === 0 ? (
         <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted">No accounts on this device yet.</p>
       ) : (
-        <ul className="mt-5 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+        <ul className="mt-5 divide-y divide-border overflow-hidden card">
           {data.users.map((u) => {
             const a = data.activity.get(u.id);
             return (
@@ -133,7 +130,7 @@ export default function Users() {
               <legend className="text-sm font-medium">Works in</legend>
               <div className="mt-1.5 space-y-1">
                 {data?.warehouses.filter((w) => w.active || form.warehouseIds.includes(w.id)).map((w) => (
-                  <label key={w.id} className="flex min-h-11 items-center gap-3 rounded-lg border border-border bg-surface px-3 has-[:checked]:border-ink has-[:checked]:bg-sand/60 has-[:checked]:ring-1 has-[:checked]:ring-ink">
+                  <label key={w.id} className="flex min-h-11 items-center gap-3 card px-3 has-[:checked]:border-ink has-[:checked]:bg-sand/60 has-[:checked]:ring-1 has-[:checked]:ring-ink">
                     <input type="checkbox" className="size-5 accent-ink" checked={form.warehouseIds.includes(w.id)}
                       onChange={(e) => setForm((f) => f && { ...f, warehouseIds: e.target.checked ? [...f.warehouseIds, w.id] : f.warehouseIds.filter((x) => x !== w.id) })} />
                     {w.name}

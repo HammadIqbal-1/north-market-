@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHero } from "@/components/ui/page-hero";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { useState } from "react";
@@ -25,16 +26,15 @@ export default function Products() {
   const products = useProducts(query, warehouse?.id);
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Products</h1>
-        {role === "owner" && (
-          <div className="flex gap-2">
-            <ButtonLink href="/products/import" variant="secondary">Import</ButtonLink>
-            <ButtonLink href="/products/new"><Plus aria-hidden className="size-5" />New product</ButtonLink>
-          </div>
-        )}
-      </div>
+    <div className="mx-auto max-w-6xl">
+      <PageHero title="Products" actions={role === "owner" && (
+        <>
+          <ButtonLink href="/products/import" variant="outlineLight">Import</ButtonLink>
+          <ButtonLink href="/products/new" variant="light"><Plus aria-hidden className="size-5" />New product</ButtonLink>
+        </>
+      )}
+        stats={[["Products", String(products?.length ?? 0)], ["Categories", String(new Set(products?.map((p) => p.category)).size)],
+          ["Low stock here", String(products?.filter((p) => p.active && p.inWarehouse > 0 && p.inWarehouse <= p.reorderLevel).length ?? 0)], ["Sold out here", String(products?.filter((p) => p.active && p.inWarehouse === 0).length ?? 0)]]} />
 
       <label className="relative mt-5 block">
         <span className="sr-only">Search products</span>
@@ -48,7 +48,7 @@ export default function Products() {
         <p className="mt-8 text-muted">{query ? `No products match “${query}”.` : "No products on this device yet. They'll appear after the first sync."}</p>
       ) : (
         <>
-          <table className="mt-5 hidden w-full overflow-hidden rounded-lg border border-border bg-surface text-left md:table">
+          <table className="mt-5 hidden w-full overflow-hidden card text-left md:table">
             <thead className="border-b border-border text-sm text-muted">
               <tr>
                 <th className="p-3 font-medium">Product</th>
@@ -78,7 +78,7 @@ export default function Products() {
             </tbody>
           </table>
 
-          <ul className="mt-5 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface md:hidden">
+          <ul className="mt-5 divide-y divide-border overflow-hidden card md:hidden">
             {products.map((p) => (
               <li key={p.id}>
                 <Link href={`/products/${p.id}`} className="flex min-h-16 items-center gap-3 p-4">

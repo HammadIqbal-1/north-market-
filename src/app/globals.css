@@ -3,46 +3,55 @@
 /* dark: follows the app toggle (the .dark class on <html>), not just the device setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Brand palette — docs/image.png. Semantic tokens below; components never use raw hex. */
+/* The North Stock palette: midnight navy, ice, and one aurora mint for action and highlight. Semantic tokens only; components never use raw hex.
+   Token names are historical: ink = main text/primary, sand = tint, coral = the mint accent, maple = alert red, sage = positive teal. */
 :root {
-  --ink: #1f2a33;
-  --maple: #d52b1e;
-  --sand: #efe6d3;
-  --sage: #8f9a8b;
-  --terracotta: #d2582f;
+  --ink: #0b1b2e;
+  --maple: #d23f3f;
+  --sand: #e4ebf4;
+  --sage: #0b7f70;
+  --terracotta: #b9770e;
 
-  --background: var(--sand);
+  --background: #f2f5f9;
   --foreground: var(--ink);
-  --surface: #f7f2e7; /* sand lifted for cards */
-  --border: color-mix(in oklab, var(--ink) 14%, var(--sand));
-  --muted: color-mix(in oklab, var(--ink) 62%, var(--sand));
+  --surface: #ffffff;
+  --border: #dbe3ed;
+  --muted: #566a80;
   --primary: var(--ink);
-  --primary-foreground: var(--sand);
+  --primary-foreground: #f2f5f9;
   --accent: var(--maple); /* alerts, low-stock, destructive */
-  --success: #3f6b4a;
+  --success: #0b7f70;
   --warning: var(--terracotta);
   --radius: 0.75rem;
-  --chrome: #1f2a33; /* sidebar: dark in both themes */
-  --chrome-foreground: var(--sand);
+  --chrome: #0b1b2e; /* sidebar and hero: dark in both themes */
+  --chrome-foreground: #eaf1f9;
   --on-accent: #ffffff; /* text on maple / terracotta / success fills */
-  --scrim: rgb(31 42 51 / 0.5);
+  --scrim: rgb(11 27 46 / 0.5);
+  --coral: #2dd4a7; /* aurora mint: primary actions and highlights */
+  --on-coral: #052019;
+  --aurora: #2dd4a7; /* dashboard hero glows */
+  --aurora-2: #4f8cff;
 }
 
 /* Dark theme: ink and sand swap roles, so bg-ink/text-sand components flip with no per-component work. */
 .dark {
   color-scheme: dark;
-  --ink: #efe6d3;
-  --sand: #161d24;
-  --maple: #ef5448;
-  --terracotta: #e8794f;
-  --surface: #1e2830;
-  --border: color-mix(in oklab, var(--ink) 16%, var(--sand));
+  --ink: #eaf1f9;
+  --sand: #0d1a2b;
+  --maple: #ff7b7b;
+  --terracotta: #f2b04c;
+  --sage: #3dd6b0;
+  --background: #070f1b;
+  --surface: #0f1c2e;
+  --border: color-mix(in oklab, var(--ink) 14%, var(--sand));
   --muted: color-mix(in oklab, var(--ink) 62%, var(--sand));
-  --success: #6fb582;
-  --chrome: #1f2a33;
-  --chrome-foreground: #efe6d3;
-  --on-accent: #161d24;
+  --primary-foreground: #070f1b;
+  --success: #3dd6b0;
+  --chrome: #0b1626;
+  --on-accent: #070f1b;
   --scrim: rgb(0 0 0 / 0.6);
+  --aurora: #17806a;
+  --aurora-2: #2f5fc4;
 }
 
 @theme inline {
@@ -65,6 +74,9 @@
   --color-chrome-foreground: var(--chrome-foreground);
   --color-scrim: var(--scrim);
   --color-on-accent: var(--on-accent);
+  --color-coral: var(--coral);
+  --color-on-coral: var(--on-coral);
+  --color-aurora-2: var(--aurora-2);
   --radius-lg: var(--radius);
   --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
 }
@@ -98,3 +110,27 @@ aside :focus-visible {
   #receipt { position: absolute; top: 0; left: 0; width: 80mm; max-width: none; border: 0; border-radius: 0; padding: 4mm; }
 }
 @page { margin: 0; }
+
+/* Shared card shape: used by every screen. */
+.card { border-radius: 1.5rem; background: var(--surface); box-shadow: 0 1px 2px rgb(11 27 46 / 0.06), 0 8px 24px -12px rgb(11 27 46 / 0.18); }
+
+/* Dashboard shapes. */
+.dash-card { min-width: 0; border-radius: 1.5rem; background: var(--surface); padding: 1rem; box-shadow: 0 1px 2px rgb(11 27 46 / 0.06), 0 8px 24px -12px rgb(11 27 46 / 0.18); }
+@media (min-width: 48rem) { .dash-card { padding: 1.5rem; } }
+
+/* Hero band: dark chrome colour, a faint grid and two soft glows. Built from the chrome and aurora tokens. */
+.dash-hero { position: relative; overflow: hidden; border-radius: 2rem; color: var(--chrome-foreground);
+  background: radial-gradient(48rem 24rem at 90% -20%, color-mix(in oklab, var(--aurora) 55%, transparent), transparent 65%),
+              radial-gradient(36rem 22rem at -5% 120%, color-mix(in oklab, var(--aurora-2) 45%, transparent), transparent 65%), var(--chrome); }
+.dash-hero::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(color-mix(in oklab, var(--chrome-foreground) 8%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in oklab, var(--chrome-foreground) 8%, transparent) 1px, transparent 1px);
+  background-size: 36px 36px; mask-image: linear-gradient(to bottom, black, transparent 90%); }
+
+
+
+
+/* Pressed state for every button. */
+button:active:not(:disabled) { translate: 0 1px; }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+
+

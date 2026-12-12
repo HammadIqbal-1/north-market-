@@ -5,6 +5,7 @@ export type MovementType =
   | "opening"
   | "stock_in"
   | "stock_out"
+  | "return"
   | "adjustment"
   | "transfer_dispatch"
   | "transfer_receipt";
@@ -89,6 +90,25 @@ export interface Bill {
   sync: SyncState;
 }
 
+export type ReturnReason = "changed_mind" | "faulty" | "wrong_item" | "other";
+
+/** A customer bringing sold items back. `restock: false` records the refund but leaves stock alone (faulty goods). */
+export interface SalesReturn {
+  /** Client UUID — idempotency key for the whole return. */
+  id: string;
+  returnNo: string;
+  billId: string;
+  billNo: string;
+  warehouseId: string;
+  lines: BillLine[];
+  total: number;
+  reason: ReturnReason;
+  restock: boolean;
+  createdBy: string;
+  clientCreatedAt: number;
+  sync: SyncState;
+}
+
 export type TransferStatus = "draft" | "dispatched" | "received" | "cancelled";
 
 export interface TransferLine {
@@ -131,4 +151,4 @@ export type OutboxItem = {
   nextAttemptAt: number;
   lastError?: string;
   createdAt: number;
-} & ({ kind: "movement"; payload: StockMovement } | { kind: "product"; payload: Product } | { kind: "warehouse"; payload: Warehouse } | { kind: "user"; payload: AppUser } | { kind: "bill"; payload: Bill } | { kind: "transfer"; payload: TransferCommand });
+} & ({ kind: "movement"; payload: StockMovement } | { kind: "product"; payload: Product } | { kind: "warehouse"; payload: Warehouse } | { kind: "user"; payload: AppUser } | { kind: "bill"; payload: Bill } | { kind: "return"; payload: SalesReturn } | { kind: "transfer"; payload: TransferCommand });

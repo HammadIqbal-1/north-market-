@@ -14,7 +14,7 @@ export function AccountCard({ onDark, className }: { onDark?: boolean; className
     <div className={cn("flex items-center gap-3", className)}>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{name}</p>
-        <p className={cn("text-xs", onDark ? "text-sage" : "text-muted")}>{ROLE_LABEL[role]}</p>
+        <p className={cn("text-xs", onDark ? "text-chrome-foreground/60" : "text-muted")}>{ROLE_LABEL[role]}</p>
       </div>
       <button
         type="button"

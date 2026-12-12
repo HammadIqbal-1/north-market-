@@ -1,8 +1,8 @@
 "use client";
 
+import { LogoMark } from "@/components/brand/logo";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Check } from "lucide-react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ImportPanel } from "@/components/products/import-panel";
@@ -32,7 +32,7 @@ export default function Setup() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col p-6 md:py-10">
-      <Image src="/brand/north-app-icon.svg" alt="North Smart Houses" width={44} height={44} className="size-11 rounded-lg" priority />
+      <LogoMark className="size-11" />
       <ol aria-label="Setup steps" className="mt-6 flex gap-2">
         {STEPS.map((title, i) => (
           <li key={title} aria-current={i === step ? "step" : undefined} className="flex-1">

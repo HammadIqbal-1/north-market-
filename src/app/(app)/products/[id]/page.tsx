@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useParams } from "next/navigation";
 import { ProductThumb } from "@/components/products/product-thumb";
@@ -32,13 +33,8 @@ export default function ProductDetail() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex items-center gap-4">
-        <ProductThumb product={product} className="size-20 text-2xl md:size-28 md:text-3xl" />
-        <div className="min-w-0">
-          <h1 className="text-3xl font-extrabold tracking-tight">{product.name}</h1>
-          <p className="text-muted">{product.sku} · {product.category}{product.active ? "" : " · Inactive"}</p>
-        </div>
-      </div>
+      <PageHero lead={<ProductThumb product={product} className="size-20 text-2xl md:size-24 md:text-3xl" />} title={product.name}
+        subtitle={`${product.sku} · ${product.category}${product.active ? "" : " · Inactive"}`} />
 
       <dl className={`grid grid-cols-2 gap-3 ${seeCost ? "md:grid-cols-4" : "md:grid-cols-2"}`}>
         {(seeCost ? [
@@ -50,7 +46,7 @@ export default function ProductDetail() {
           ["In stock", String(total), total <= product.reorderLevel ? "Running low" : "All warehouses"],
           ["Sells for", formatMoney(product.sellingPrice), "Selling price"],
         ]).map(([k, v, note]) => (
-          <div key={k} className="rounded-lg border border-border bg-surface p-4">
+          <div key={k} className="card p-4">
             <dt className="text-sm text-muted">{k}</dt>
             <dd className="mt-0.5 truncate text-2xl font-extrabold tabular-nums">{v}</dd>
             <dd className={`mt-0.5 text-sm ${k === "In stock" && total <= product.reorderLevel ? "font-medium text-maple" : "text-muted"}`}>{note}</dd>
@@ -60,7 +56,7 @@ export default function ProductDetail() {
 
       <section aria-labelledby="stock">
         <h2 id="stock" className="pb-2 text-lg font-bold">Stock by warehouse</h2>
-        <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+        <ul className="divide-y divide-border card">
           {warehouses.map((w) => (
             <li key={w.id} className="flex items-center justify-between p-4">
               <span className="font-medium">{w.name}</span>
@@ -80,7 +76,7 @@ export default function ProductDetail() {
         {movements.length === 0 ? (
           <p className="text-muted">No stock movements yet.</p>
         ) : (
-          <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+          <ul className="divide-y divide-border card">
             {movements.map((m) => (
               <li key={m.transactionId} className="flex items-center justify-between gap-3 p-4">
                 <span>

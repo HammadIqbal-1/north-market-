@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowRight, Plus } from "lucide-react";
 import Link from "next/link";
@@ -26,12 +27,10 @@ export default function Transfers() {
   const rows = tab === "incoming" ? incoming : tab === "outgoing" ? outgoing : transfers;
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Transfers</h1>
-        <ButtonLink href="/transfers/new"><Plus aria-hidden className="size-5" />New transfer</ButtonLink>
-      </div>
-      <p className="mt-1 text-muted">{active ? `Stock moving to and from ${active.name}.` : "Add a warehouse to get started."}</p>
+    <div className="mx-auto max-w-6xl">
+      <PageHero title="Transfers" subtitle={active ? `Stock moving to and from ${active.name}.` : "Add a warehouse to get started."}
+        actions={<ButtonLink href="/transfers/new" variant="light"><Plus aria-hidden className="size-5" />New transfer</ButtonLink>}
+        stats={[["Waiting to receive", String(toReceive)], ["Incoming", String(incoming.length)], ["Outgoing", String(outgoing.length)], ["All transfers", String(transfers?.length ?? 0)]]} />
 
       {toReceive > 0 && (
         <p role="status" className="mt-4 rounded-lg border border-terracotta/40 bg-surface p-3 text-sm font-medium">
@@ -53,7 +52,7 @@ export default function Transfers() {
       ) : rows.length === 0 ? (
         <p className="mt-8 text-muted">{tab === "all" ? "No transfers yet. Start one to move stock between warehouses." : `No ${tab} transfers for ${active?.name ?? "this warehouse"}.`}</p>
       ) : (
-        <ul className="mt-4 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+        <ul className="mt-4 divide-y divide-border overflow-hidden card">
           {rows.map((t) => {
             const units = t.lines.reduce((n, l) => n + l.quantity, 0);
             return (

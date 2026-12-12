@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/brand/logo";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronRight, CloudOff, ScanBarcode, Warehouse } from "lucide-react";
 import Image from "next/image";
@@ -16,7 +17,7 @@ import { ROLE_LABEL } from "@/lib/permissions/permissions";
 import { userSchema } from "@/lib/validation/user";
 import type { AppUser } from "@/types/inventory";
 
-const field = "mt-1.5 h-12 w-full rounded-lg border border-border bg-surface px-3.5 text-base dark:bg-background";
+const field = "mt-1.5 h-12 w-full card px-3.5 text-base dark:bg-background";
 const FACTS = [
   [Warehouse, "Two warehouses, one count"],
   [ScanBarcode, "Scan, bill, print"],
@@ -49,7 +50,7 @@ export default function Login() {
         {/* Photo: Pexels 4483610 (free to use). Hidden on phones, where the form comes first. */}
         <Image src="/brand/login.jpg" alt="" fill sizes="(min-width: 768px) 45vw, 0px" priority className="-z-20 object-cover brightness-75 max-md:hidden" />
         <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-chrome via-chrome/90 to-chrome/75" />
-        <Image src="/brand/north-reversed.svg" alt="North Smart Houses" width={536} height={208} className="h-auto w-44 md:w-56" priority />
+        <Logo size="lg" />
         <div className="max-md:hidden">
           <h2 className="max-w-md text-4xl leading-tight font-extrabold tracking-tight">Know what is on every shelf.</h2>
           <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-chrome-foreground/90">
@@ -60,7 +61,7 @@ export default function Login() {
         </div>
         <div className="flex justify-between text-sm text-chrome-foreground/80 max-md:hidden">
           <span>v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
-          <span>North Smart Houses inventory</span>
+          <span>The North Stock</span>
         </div>
       </section>
 
@@ -76,7 +77,7 @@ export default function Login() {
             {users && users.length > 0 && (
               <div className="mt-6">
                 <p className="text-sm font-medium">Pick your account</p>
-                <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+                <ul className="mt-2 divide-y divide-border overflow-hidden card">
                   {users.toSorted((a, b) => a.role.localeCompare(b.role) || a.name.localeCompare(b.name)).map((u) => (
                     <li key={u.id}>
                       <button type="button" onClick={() => enter(u)} className="flex min-h-14 w-full items-center gap-3 px-3.5 text-left hover:bg-sand/60">

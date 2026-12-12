@@ -28,8 +28,8 @@ export function SetupChecklist() {
   const doneCount = steps.filter((s) => s.done).length;
 
   return (
-    <section aria-labelledby="setup" className="mt-6 rounded-lg border border-border bg-surface p-4 md:p-5">
-      <h2 id="setup" className="text-xl font-extrabold">Let&apos;s set up North Inventory</h2>
+    <section aria-labelledby="setup" className="mt-6 card p-4 md:p-5">
+      <h2 id="setup" className="text-xl font-extrabold">Let&apos;s set up The North Stock</h2>
       <p className="text-sm text-muted">{doneCount} of {steps.length} done. Do them in any order.</p>
       <progress aria-label="Setup progress" value={doneCount} max={steps.length} className="mt-3 h-2 w-full overflow-hidden rounded-full [&::-moz-progress-bar]:bg-ink [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-ink" />
       <ul className="mt-2 divide-y divide-border">
