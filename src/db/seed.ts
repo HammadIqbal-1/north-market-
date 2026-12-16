@@ -13,6 +13,14 @@ const PRODUCTS = [
   ["Hub controller", "HUB-001", "Hubs", 5], ["LED strip 5 m", "LED-505", "Lighting", 10],
 ] as const;
 
+/** Wipes every local table and keeps the dev sample data from coming back. */
+export async function clearDevData() {
+  await db.transaction("rw", db.tables, async () => {
+    for (const t of db.tables) await t.clear();
+    await db.meta.put({ key: NO_SEED, value: true });
+  });
+}
+
 // Sample data so screens can be built before the sync pull exists.
 export async function seedDevData() {
   if (process.env.NODE_ENV === "production" || (await db.meta.get(NO_SEED))) return;

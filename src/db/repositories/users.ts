@@ -1,6 +1,7 @@
 import { db } from "@/db/local-db";
 import type { AppUser } from "@/types/inventory";
 import type { UserInput } from "@/lib/validation/user";
+import { clearDevData } from "@/db/seed";
 import { enqueue } from "./outbox";
 
 /** A rule the owner can fix, e.g. a taken username or removing the last admin. The message is safe to show. */
@@ -44,3 +45,13 @@ export const setUserActive = (id: string, active: boolean, actingUserId: string)
     await enqueue("user", next);
     return next;
   });
+
+const DEMO_IDS = new Set(["owner-1", "owner-2", "user-wh1", "user-wh2"]);
+
+/** Puts an account the server just verified onto this device. Dev sample data is cleared first, but only while nothing real is here. */
+export async function adoptAccount(me: { id: string; name: string; email: string; role: AppUser["role"]; warehouseIds: string[] }): Promise<AppUser> {
+  if ((await db.users.toArray()).every((u) => DEMO_IDS.has(u.id))) await clearDevData();
+  const next: AppUser = { ...me, username: me.email, active: true, createdAt: Date.now() };
+  await db.users.put(next);
+  return next;
+}

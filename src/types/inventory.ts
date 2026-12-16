@@ -28,8 +28,9 @@ export interface Product {
 export interface AppUser {
   id: string;
   name: string;
-  /** Lowercase, unique. */
+  /** Lowercase, unique. Accounts created through server sign-up use their email here. */
   username: string;
+  email?: string;
   role: Role;
   /** Warehouses a warehouse user may operate on. Owners see everything, so theirs is empty. */
   warehouseIds: string[];

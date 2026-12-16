@@ -4,17 +4,15 @@ import { Logo } from "@/components/brand/logo";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronRight, CloudOff, ScanBarcode, Warehouse } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { TextField } from "@/components/ui/field";
 import { db } from "@/db/local-db";
-import { saveUser, UserError } from "@/db/repositories/users";
 import { seedDevData } from "@/db/seed";
 import { signIn } from "@/features/auth/session";
 import { homeFor } from "@/lib/permissions/nav";
 import { ROLE_LABEL } from "@/lib/permissions/permissions";
-import { userSchema } from "@/lib/validation/user";
 import type { AppUser } from "@/types/inventory";
 
 const field = "mt-1.5 h-12 w-full card px-3.5 text-base dark:bg-background";
@@ -27,9 +25,9 @@ const FACTS = [
 export default function Login() {
   const router = useRouter();
   const [error, setError] = useState("");
-  const [creating, setCreating] = useState(false);
   useEffect(() => { void seedDevData(); }, []);
   const users = useLiveQuery(() => db.users.filter((u) => u.active).toArray(), []);
+  useEffect(() => { if (users?.length === 0) router.replace("/signup"); }, [users, router]);
 
   function enter(user: AppUser) {
     signIn(user);
@@ -67,9 +65,7 @@ export default function Login() {
 
       <section className="grid place-items-center p-6 md:p-12">
         <div className="w-full max-w-sm">
-          {creating || users?.length === 0 ? (
-            <CreateAccount onBack={users?.length ? () => setCreating(false) : undefined} />
-          ) : (
+          {users?.length === 0 ? null : (
             <>
             <h1 className="text-3xl font-extrabold tracking-tight">Welcome back</h1>
             <p className="mt-1 text-muted">Sign in to start your day.</p>
@@ -105,50 +101,12 @@ export default function Login() {
             <p className="mt-4 text-sm text-muted">Passwords come with the server. Until then, anyone on this device can pick any account.</p>
 
               <p className="mt-6 border-t border-border pt-4 text-sm text-muted">
-                New here? <button type="button" onClick={() => setCreating(true)} className="font-semibold text-foreground underline underline-offset-2">Create a new account</button>
+                New here? <Link href="/signup" className="font-semibold text-foreground underline underline-offset-2">Create a new account</Link>
               </p>
             </>
           )}
         </div>
       </section>
     </main>
-  );
-}
-
-/** Creates an admin account, then starts the first-run setup. */
-function CreateAccount({ onBack }: { onBack?: () => void }) {
-  const router = useRouter();
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const parsed = userSchema.safeParse({ name: f.get("name"), username: f.get("username"), role: "owner", warehouseIds: [] });
-    if (!parsed.success) {
-      const flat = parsed.error.flatten().fieldErrors;
-      return setErrors({ name: flat.name?.[0] ?? "", username: flat.username?.[0] ?? "" });
-    }
-    setBusy(true);
-    try {
-      signIn(await saveUser(parsed.data));
-      router.replace("/setup");
-    } catch (err) {
-      setErrors({ username: err instanceof UserError ? err.message : "Could not create the account. Try again." });
-      setBusy(false);
-    }
-  }
-
-  return (
-    <>
-      <h1 className="text-3xl font-extrabold tracking-tight">Create your account</h1>
-      <p className="mt-1 text-muted">You will be the admin. A short setup follows.</p>
-      <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
-        <TextField name="name" label="Your name" autoComplete="name" autoFocus error={errors.name} onChange={() => setErrors({})} />
-        <TextField name="username" label="Username" hint="You will sign in with this. Letters, numbers, dots, dashes." autoComplete="username" autoCapitalize="none" error={errors.username} onChange={() => setErrors({})} />
-        <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Creating…" : "Create account"}</Button>
-      </form>
-      {onBack && <p className="mt-6 border-t border-border pt-4 text-sm text-muted">Already have an account? <button type="button" onClick={onBack} className="font-semibold text-foreground underline underline-offset-2">Back to sign in</button></p>}
-    </>
   );
 }
