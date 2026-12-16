@@ -9,14 +9,36 @@ const User = new Schema(
   {
     _id: id,
     name: { type: String, required: true },
-    username: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ["owner", "warehouse"], required: true },
     warehouseIds: { type: [String], default: [] },
     active: { type: Boolean, default: true },
+    /** HMACs of device cookies that already passed an OTP. Last 5 kept. */
+    trustedDevices: { type: [String], default: [] },
   },
   { timestamps: true },
 );
+
+/** One pending code per purpose and email (_id = "purpose:email"). Only an HMAC of the code is stored. */
+const Otp = new Schema({
+  _id: id,
+  codeHash: { type: String, required: true },
+  attempts: { type: Number, default: 0 },
+  expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
+  /** Signup: the name and password hash held until the code is confirmed. */
+  payload: Schema.Types.Mixed,
+}, { versionKey: false });
+
+/** Fixed-window counter for rate limits. _id = "scope:key". */
+const RateLimit = new Schema({
+  _id: id,
+  n: { type: Number, default: 0 },
+  expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
+}, { versionKey: false });
+
+/** Single-row lock so two simultaneous sign-ups can never both become the first owner. */
+const Meta = new Schema({ _id: id }, { versionKey: false });
 
 /** _id is the sha256 of the cookie token, so a leaked database never contains a usable session token. */
 const Session = new Schema({
@@ -83,6 +105,9 @@ const Receipt = new Schema({
 }, { versionKey: false });
 
 export const UserModel = make("User", User);
+export const OtpModel = make("Otp", Otp);
+export const RateLimitModel = make("RateLimit", RateLimit);
+export const MetaModel = make("Meta", Meta);
 export const SessionModel = make("Session", Session);
 export const ProductModel = make("Product", Product);
 export const WarehouseModel = make("Warehouse", Warehouse);
