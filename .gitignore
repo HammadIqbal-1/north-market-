@@ -43,3 +43,7 @@ next-env.d.ts
 
 # copied from node_modules by `pnpm copy:wasm`
 /public/vendor/
+
+# gstack browser state (profile, logs): never commit or share
+.gstack/
+.impeccable/
