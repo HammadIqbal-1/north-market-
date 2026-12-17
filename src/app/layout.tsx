@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Bricolage_Grotesque } from "next/font/google";
 import { Providers } from "./providers";
 import { THEME_INIT } from "@/features/settings/theme";
@@ -15,10 +16,11 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#0B1B2E", width: "device-width", initialScale: 1 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined; // set by src/proxy.ts; makes pages render per request
   return (
     <html lang="en" suppressHydrationWarning className={`${bricolage.variable} h-full antialiased`}>
-      <head><script dangerouslySetInnerHTML={{ __html: THEME_INIT }} /></head>
+      <head><script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT }} /></head>
       <body className="min-h-full flex flex-col">
         <Providers>{children}</Providers>
       </body>
