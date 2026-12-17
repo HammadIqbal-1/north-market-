@@ -98,5 +98,7 @@ export function salesAndPurchases(bills: Bill[], opts: { days: number; warehouse
 }
 
 /** CSV that opens cleanly in Excel: quoted cells, and a BOM so accents survive. */
+/** Text that starts with = + - @ (or a tab/CR) would run as a formula when the file is opened in Excel, so it gets a leading apostrophe. Numbers are left alone. */
+const safe = (c: string | number) => (typeof c === "string" && /^[=+\-@\t\r]/.test(c) ? `'${c}` : String(c));
 export const toCsv = (rows: (string | number)[][]) =>
-  "﻿" + rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  "﻿" + rows.map((r) => r.map((c) => `"${safe(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");

@@ -67,3 +67,11 @@ it("sales are shown net of refunds, within the window and warehouse", () => {
 it("csv: quotes cells and escapes quotes", () => {
   expect(toCsv([["a", 'say "hi"'], [1, 2]])).toBe('﻿"a","say ""hi"""\r\n"1","2"');
 });
+
+it("toCsv neutralises spreadsheet formulas in text but keeps numbers", () => {
+  const out = toCsv([['=HYPERLINK("http://evil")', "+1", "@SUM(A1)", "plain", -5]]);
+  expect(out).toContain(`"'=HYPERLINK(""http://evil"")"`);
+  expect(out).toContain(`"'+1"`);
+  expect(out).toContain(`"'@SUM(A1)"`);
+  expect(out).toContain(`"plain","-5"`);
+});
