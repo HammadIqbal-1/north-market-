@@ -41,9 +41,9 @@ export default function Signup() {
 
   function onCode(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const code = String(new FormData(e.currentTarget).get("code")).trim();
+    const code = String(new FormData(e.currentTarget).get("otp")).trim();
     void run(async () => {
-      const { user } = await verifySignup(email, code);
+      const { user } = await verifySignup(email, code, details.password);
       signIn(await adoptAccount(user));
       router.replace("/setup");
     });
@@ -57,13 +57,13 @@ export default function Signup() {
           <>
             <h1 className="mt-8 text-3xl font-extrabold tracking-tight">Create your account</h1>
             <p className="mt-1 text-muted">You will be the admin. We will email you a code to confirm your address.</p>
-            <form onSubmit={onDetails} className="mt-6 space-y-4" noValidate>
+            <form key="details-step" onSubmit={onDetails} noValidate><fieldset disabled={busy} className="mt-6 min-w-0 space-y-4 border-0 p-0">
               <TextField name="name" label="Your name" autoComplete="name" autoFocus defaultValue={details.name} onChange={() => setError("")} />
               <TextField name="email" type="email" label="Email" autoComplete="email" autoCapitalize="none" defaultValue={email} onChange={() => setError("")} />
               <TextField name="password" type="password" label="Password" hint="At least 10 characters." autoComplete="new-password" defaultValue={details.password} onChange={() => setError("")} />
               {error && <p role="alert" className="text-sm font-medium text-maple">{error}</p>}
               <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Sending code…" : "Send me a code"}</Button>
-            </form>
+            </fieldset></form>
             <p className="mt-6 border-t border-border pt-4 text-sm text-muted">
               Already have an account? <Link href="/login" className="font-semibold text-foreground underline underline-offset-2">Back to sign in</Link>
             </p>
@@ -72,12 +72,12 @@ export default function Signup() {
           <>
             <h1 className="mt-8 text-3xl font-extrabold tracking-tight">Check your email</h1>
             <p className="mt-1 text-muted">We sent a 6-digit code to <span className="font-medium text-foreground">{email}</span>. It expires in 10 minutes.</p>
-            <form onSubmit={onCode} className="mt-6 space-y-4" noValidate>
-              <TextField name="code" label="Code" inputMode="numeric" pattern="\d{6}" maxLength={6} autoComplete="one-time-code" autoFocus onChange={() => setError("")} />
+            <form key="code-step" onSubmit={onCode} noValidate><fieldset disabled={busy} className="mt-6 min-w-0 space-y-4 border-0 p-0">
+              <TextField name="otp" label="Code" inputMode="numeric" pattern="\d{6}" maxLength={6} autoComplete="one-time-code" autoFocus onChange={(e) => { e.currentTarget.value = e.currentTarget.value.replace(/\D/g, ""); setError(""); }} />
               {error && <p role="alert" className="text-sm font-medium text-maple">{error}</p>}
               {note && <p role="status" className="text-sm text-muted">{note}</p>}
               <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Checking…" : "Confirm and continue"}</Button>
-            </form>
+            </fieldset></form>
             <p className="mt-6 flex justify-between border-t border-border pt-4 text-sm text-muted">
               <button type="button" disabled={busy} onClick={() => void sendCode(details.name, email, details.password).then(() => setNote("A new code is on its way."))} className="font-semibold text-foreground underline underline-offset-2">Send a new code</button>
               <button type="button" onClick={() => { setStep("details"); setError(""); }} className="font-semibold text-foreground underline underline-offset-2">Change email</button>

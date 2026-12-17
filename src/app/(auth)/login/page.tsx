@@ -1,21 +1,18 @@
 "use client";
 
 import { Logo } from "@/components/brand/logo";
-import { useLiveQuery } from "dexie-react-hooks";
-import { ChevronRight, CloudOff, ScanBarcode, Warehouse } from "lucide-react";
+import { CloudOff, ScanBarcode, Warehouse } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { db } from "@/db/local-db";
-import { seedDevData } from "@/db/seed";
+import { TextField } from "@/components/ui/field";
+import { adoptAccount } from "@/db/repositories/users";
 import { signIn } from "@/features/auth/session";
+import { ApiError, login, verifyLogin, type ServerUser } from "@/lib/api/auth";
 import { homeFor } from "@/lib/permissions/nav";
-import { ROLE_LABEL } from "@/lib/permissions/permissions";
-import type { AppUser } from "@/types/inventory";
 
-const field = "mt-1.5 h-12 w-full card px-3.5 text-base dark:bg-background";
 const FACTS = [
   [Warehouse, "Two warehouses, one count"],
   [ScanBarcode, "Scan, bill, print"],
@@ -24,22 +21,37 @@ const FACTS = [
 
 export default function Login() {
   const router = useRouter();
+  const [step, setStep] = useState<"password" | "code">("password");
+  const [email, setEmail] = useState("");
   const [error, setError] = useState("");
-  useEffect(() => { void seedDevData(); }, []);
-  const users = useLiveQuery(() => db.users.filter((u) => u.active).toArray(), []);
-  useEffect(() => { if (users?.length === 0) router.replace("/signup"); }, [users, router]);
+  const [busy, setBusy] = useState(false);
 
-  function enter(user: AppUser) {
-    signIn(user);
+  async function run(fn: () => Promise<void>) {
+    setBusy(true); setError("");
+    try { await fn(); } catch (e) { setError(e instanceof ApiError ? e.message : "Something went wrong. Try again."); }
+    setBusy(false);
+  }
+
+  async function enter(user: ServerUser) {
+    signIn(await adoptAccount(user));
     router.replace(homeFor(user.role));
   }
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+  function onPassword(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const username = String(new FormData(e.currentTarget).get("username")).trim().toLowerCase();
-    const user = await db.users.where("username").equals(username).first();
-    if (!user || !user.active) return setError("We couldn't find an active account with that username.");
-    enter(user);
+    const f = new FormData(e.currentTarget);
+    const mail = String(f.get("email")).trim().toLowerCase(), password = String(f.get("password"));
+    if (!mail || !password) return setError("Enter your email and password.");
+    void run(async () => {
+      const r = await login(mail, password);
+      if ("otp" in r) { setEmail(mail); setStep("code"); } else await enter(r.user);
+    });
+  }
+
+  function onCode(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const code = String(new FormData(e.currentTarget).get("otp")).trim();
+    void run(async () => enter((await verifyLogin(email, code)).user));
   }
 
   return (
@@ -65,43 +77,32 @@ export default function Login() {
 
       <section className="grid place-items-center p-6 md:p-12">
         <div className="w-full max-w-sm">
-          {users?.length === 0 ? null : (
+          {step === "password" ? (
             <>
-            <h1 className="text-3xl font-extrabold tracking-tight">Welcome back</h1>
-            <p className="mt-1 text-muted">Sign in to start your day.</p>
-
-            {users && users.length > 0 && (
-              <div className="mt-6">
-                <p className="text-sm font-medium">Pick your account</p>
-                <ul className="mt-2 divide-y divide-border overflow-hidden card">
-                  {users.toSorted((a, b) => a.role.localeCompare(b.role) || a.name.localeCompare(b.name)).map((u) => (
-                    <li key={u.id}>
-                      <button type="button" onClick={() => enter(u)} className="flex min-h-14 w-full items-center gap-3 px-3.5 text-left hover:bg-sand/60">
-                        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-sand font-bold">{u.name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("")}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold">{u.name}</span>
-                          <span className="block text-sm text-muted">{ROLE_LABEL[u.role]}</span>
-                        </span>
-                        <ChevronRight aria-hidden className="size-5 text-muted" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <form onSubmit={onSubmit} className="mt-6">
-              <label className="block text-sm font-medium">
-                Or type a username
-                <input name="username" autoComplete="username" autoCapitalize="none" className={field} onChange={() => setError("")} />
-              </label>
-              {error && <p role="alert" className="mt-2 text-sm font-medium text-maple">{error}</p>}
-              <Button type="submit" size="lg" className="mt-3 w-full">Sign in</Button>
-            </form>
-            <p className="mt-4 text-sm text-muted">Passwords come with the server. Until then, anyone on this device can pick any account.</p>
-
+              <h1 className="text-3xl font-extrabold tracking-tight">Welcome back</h1>
+              <p className="mt-1 text-muted">Sign in to start your day.</p>
+              <form key="password-step" onSubmit={onPassword} noValidate><fieldset disabled={busy} className="mt-6 min-w-0 space-y-4 border-0 p-0">
+                <TextField name="email" type="email" label="Email" autoComplete="email" autoCapitalize="none" autoFocus onChange={() => setError("")} />
+                <TextField name="password" type="password" label="Password" autoComplete="current-password" onChange={() => setError("")} />
+                <Link href="/forgot" className="block text-right text-sm font-semibold text-foreground underline underline-offset-2">Forgot password?</Link>
+                {error && <p role="alert" className="text-sm font-medium text-maple">{error}</p>}
+                <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
+              </fieldset></form>
               <p className="mt-6 border-t border-border pt-4 text-sm text-muted">
                 New here? <Link href="/signup" className="font-semibold text-foreground underline underline-offset-2">Create a new account</Link>
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-3xl font-extrabold tracking-tight">Check your email</h1>
+              <p className="mt-1 text-muted">This is a new device. We sent a 6-digit code to <span className="font-medium text-foreground">{email}</span>. It expires in 10 minutes.</p>
+              <form key="code-step" onSubmit={onCode} noValidate><fieldset disabled={busy} className="mt-6 min-w-0 space-y-4 border-0 p-0">
+                <TextField name="otp" label="Code" inputMode="numeric" pattern="\d{6}" maxLength={6} autoComplete="one-time-code" autoFocus onChange={(e) => { e.currentTarget.value = e.currentTarget.value.replace(/\D/g, ""); setError(""); }} />
+                {error && <p role="alert" className="text-sm font-medium text-maple">{error}</p>}
+                <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Checking…" : "Confirm and sign in"}</Button>
+              </fieldset></form>
+              <p className="mt-6 border-t border-border pt-4 text-sm text-muted">
+                <button type="button" onClick={() => { setStep("password"); setError(""); }} className="font-semibold text-foreground underline underline-offset-2">Use a different account</button>
               </p>
             </>
           )}
