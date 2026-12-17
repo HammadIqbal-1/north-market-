@@ -1,7 +1,7 @@
-import { route } from "@/server/api";
+import { publicRoute } from "@/server/api";
 import { endSession } from "@/server/session";
 
-export const POST = route(async () => {
+export const POST = publicRoute(async () => {
   await endSession();
   return Response.json({ ok: true });
 });

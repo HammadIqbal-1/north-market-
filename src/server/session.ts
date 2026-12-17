@@ -5,7 +5,7 @@ import { AuthError } from "./auth";
 import { SessionModel, UserModel } from "./models";
 import type { Role } from "@/types/inventory";
 
-const SESSION = "ns_session", DEVICE = "ns_device";
+const SESSION = "ns_session", DEVICE = "ns_device", PENDING = "ns_pending";
 const DAYS = 30;
 const sha = (v: string) => createHash("sha256").update(v).digest("hex");
 const cookie = (maxAgeDays: number) => ({ httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: maxAgeDays * 86400 });
@@ -25,6 +25,15 @@ export async function endSession() {
   const t = jar.get(SESSION)?.value;
   if (t) await SessionModel.deleteOne({ _id: sha(t) });
   jar.delete(SESSION);
+}
+
+/** Short-lived cookie that ties the emailed-code step to the browser that entered the right password. */
+export async function setPending(token: string) {
+  (await cookies()).set(PENDING, token, { ...cookie(0), maxAge: 600 });
+}
+export const pendingToken = async () => (await cookies()).get(PENDING)?.value;
+export async function clearPending() {
+  (await cookies()).delete(PENDING);
 }
 
 export async function deviceToken() {

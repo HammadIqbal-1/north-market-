@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
 try { process.loadEnvFile(".env.local"); } catch { /* CI without secrets: tests below skip */ }
+delete process.env.FIRST_OWNER_EMAIL; // the real .env.local value would reject the test addresses
 const sent: string[] = [];
 vi.mock("./mail", () => ({ sendOtpMail: async (_to: string, code: string) => void sent.push(code) }));
 
@@ -26,8 +27,8 @@ afterAll(async () => {
 run("first owner: wrong code fails, right code creates the owner, a second sign-up is refused", async () => {
   const a = await A();
   await a.startSignup("Owner One", "one@example.com", "a-long-password");
-  await expect(a.finishSignup("one@example.com", "000000")).rejects.toMatchObject({ status: 400 });
-  const owner = await a.finishSignup("one@example.com", last());
+  await expect(a.finishSignup("one@example.com", "000000", "a-long-password")).rejects.toMatchObject({ status: 400 });
+  const owner = await a.finishSignup("one@example.com", last(), "a-long-password");
   expect(owner.role).toBe("owner");
   await expect(a.startSignup("Mallory", "evil@example.com", "another-long-pass")).rejects.toMatchObject({ status: 403 });
 });
@@ -36,23 +37,86 @@ run("login: wrong password is 401, new device needs a code, trusted device skips
   const a = await A();
   await expect(a.startLogin("one@example.com", "wrong")).rejects.toMatchObject({ status: 401 });
   await expect(a.startLogin("nobody@example.com", "wrong")).rejects.toMatchObject({ status: 401 });
-  expect(await a.startLogin("one@example.com", "a-long-password")).toEqual({ otp: true });
-  const user = await a.finishLogin("one@example.com", last());
+  const started = await a.startLogin("one@example.com", "a-long-password");
+  expect(started).toMatchObject({ otp: true });
+  const bind = (started as { bind: string }).bind;
+  // right code but no (or someone else's) pending cookie: refused, and the code is not used up
+  await expect(a.finishLogin("one@example.com", last())).rejects.toMatchObject({ status: 400 });
+  await expect(a.finishLogin("one@example.com", last(), "someone-elses-cookie")).rejects.toMatchObject({ status: 400 });
+  const user = await a.finishLogin("one@example.com", last(), bind);
   const device = await a.trustDevice(user._id);
   expect(await a.startLogin("one@example.com", "a-long-password", device)).toHaveProperty("user");
-  expect(await a.startLogin("one@example.com", "a-long-password", "forged-token")).toEqual({ otp: true });
+  expect(await a.startLogin("one@example.com", "a-long-password", "forged-token")).toMatchObject({ otp: true });
 });
 
 run("a code stops working after 5 wrong tries, even if the 6th is correct", async () => {
   const a = await A();
-  await a.startLogin("one@example.com", "a-long-password");
+  const { bind } = (await a.startLogin("one@example.com", "a-long-password")) as { bind: string };
   const good = last();
-  for (let i = 0; i < 5; i++) await expect(a.finishLogin("one@example.com", "999999")).rejects.toMatchObject({ status: 400 });
-  await expect(a.finishLogin("one@example.com", good)).rejects.toMatchObject({ status: 400 });
+  for (let i = 0; i < 5; i++) await expect(a.finishLogin("one@example.com", "999999", bind)).rejects.toMatchObject({ status: 400 });
+  await expect(a.finishLogin("one@example.com", good, bind)).rejects.toMatchObject({ status: 400 });
 });
 
 run("rate limit trips after max hits", async () => {
   const a = await A();
   for (let i = 0; i < 3; i++) await a.limit("t:k", 3, 60);
   await expect(a.limit("t:k", 3, 60)).rejects.toMatchObject({ status: 429 });
+});
+
+run("first owner can be restricted to one email, and production fails closed without it", async () => {
+  const a = await A();
+  await mongoose.connection.db!.collection("users").deleteMany({});
+  await mongoose.connection.db!.collection("metas").deleteMany({});
+  process.env.FIRST_OWNER_EMAIL = "Boss@Example.com";
+  await expect(a.startSignup("Mallory", "evil@example.com", "another-long-pass")).rejects.toMatchObject({ status: 403 });
+  await a.startSignup("Boss", "boss@example.com", "another-long-pass"); // case-insensitive match
+  delete process.env.FIRST_OWNER_EMAIL;
+  vi.stubEnv("NODE_ENV", "production");
+  await expect(a.startSignup("Boss", "boss@example.com", "another-long-pass")).rejects.toMatchObject({ status: 403 });
+  vi.unstubAllEnvs();
+});
+
+run("sign-up takeover: re-registering the owner's email with another password cannot create an account the owner did not choose", async () => {
+  const a = await A();
+  await mongoose.connection.db!.collection("users").deleteMany({});
+  await mongoose.connection.db!.collection("metas").deleteMany({});
+  await a.startSignup("Owner", "owner@example.com", "owners-real-password");
+  await a.startSignup("Attacker", "owner@example.com", "attackers-password-1"); // overwrites the pending sign-up; code is emailed to the owner
+  const code = last();
+  await expect(a.finishSignup("owner@example.com", code, "owners-real-password")).rejects.toMatchObject({ status: 400 });
+});
+
+run("a stale setup lock with no owner does not block sign-up, a fresh one does", async () => {
+  const a = await A();
+  const db = mongoose.connection.db!;
+  await db.collection("users").deleteMany({});
+  await db.collection("metas").deleteMany({});
+  await db.collection("metas").insertOne({ _id: "first-owner" } as never); // as left behind by an older build: no timestamp
+  await a.startSignup("Owner", "stale@example.com", "a-long-password");
+  expect((await a.finishSignup("stale@example.com", last(), "a-long-password")).role).toBe("owner");
+
+  await db.collection("users").deleteMany({}); // owner removed by hand, lock now fresh (just created above)
+  await a.startSignup("Owner", "fresh@example.com", "a-long-password");
+  await expect(a.finishSignup("fresh@example.com", last(), "a-long-password")).rejects.toMatchObject({ status: 403 });
+});
+
+run("reset: unknown email sends nothing, wrong code fails, right code changes the password and signs everyone out", async () => {
+  const a = await A();
+  const { SessionModel, UserModel } = await import("./models");
+  await UserModel.deleteMany({ email: "one@example.com" });
+  await UserModel.create({ _id: "reset-user", name: "R", email: "one@example.com", passwordHash: await (await import("./password")).hashPassword("a-long-password"), role: "owner" });
+  const before = sent.length;
+  await a.startReset("nobody@example.com");
+  expect(sent.length).toBe(before);
+  const bind = await a.startReset("one@example.com");
+  const code = last();
+  const u = (await UserModel.findOne({ email: "one@example.com" }))!;
+  await SessionModel.create({ _id: "s1", userId: u._id, expiresAt: new Date(Date.now() + 1e6) });
+  await expect(a.finishReset("one@example.com", code, "brand-new-password", undefined)).rejects.toMatchObject({ status: 400 }); // no cookie
+  await expect(a.finishReset("one@example.com", "000000", "brand-new-password", bind)).rejects.toMatchObject({ status: 400 });
+  expect((await a.finishReset("one@example.com", code, "brand-new-password", bind)).email).toBe("one@example.com");
+  expect(await SessionModel.countDocuments({ userId: u._id })).toBe(0);
+  await expect(a.startLogin("one@example.com", "a-long-password")).rejects.toMatchObject({ status: 401 });
+  expect(await a.startLogin("one@example.com", "brand-new-password")).toMatchObject({ otp: true }); // old trusted devices were forgotten
+  await expect(a.finishReset("one@example.com", code, "x-another-password", bind)).rejects.toMatchObject({ status: 400 }); // code is single use
 });

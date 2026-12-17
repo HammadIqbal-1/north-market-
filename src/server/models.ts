@@ -38,7 +38,7 @@ const RateLimit = new Schema({
 }, { versionKey: false });
 
 /** Single-row lock so two simultaneous sign-ups can never both become the first owner. */
-const Meta = new Schema({ _id: id }, { versionKey: false });
+const Meta = new Schema({ _id: id, at: { type: Date, default: Date.now } }, { versionKey: false });
 
 /** _id is the sha256 of the cookie token, so a leaked database never contains a usable session token. */
 const Session = new Schema({
