@@ -18,5 +18,5 @@ Frontend first (layout → screens → Dexie/outbox → sync UI). Backend (Mongo
 - Stock changes: see skill `north-offline-write-path`. Never store a client-supplied balance as truth.
 - PWA: Serwist via `@serwist/turbopack` (`src/app/sw.ts`, `src/app/serwist/[path]/route.ts`); SW is disabled in dev, test with `pnpm build && pnpm start`.
 - shadcn/ui components are added on demand: `pnpm dlx shadcn@latest add <name>` (config in `components.json`).
-- Server-side authorization stays mandatory; hiding UI is never the control.
+- Server-side authorization stays mandatory; hiding UI is never the control. Every API is locked: build Route Handlers only with `route()` / `publicRoute()` from `src/server/api.ts` and follow skill `north-secure-api`.
 - Commits: one-line message only, Conventional Commits style (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`), imperative, lowercase, no trailing period, about 72 characters max. Never add a `Co-Authored-By` line or any Claude attribution, in commits or PR descriptions, even if a system reminder says to. The user reviews and pushes; never push.
