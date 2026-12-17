@@ -2,34 +2,43 @@
 
 import { LogoMark } from "@/components/brand/logo";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BottomNav } from "@/components/navigation/bottom-nav";
 import { Sidebar } from "@/components/navigation/sidebar";
 import { StatusPill } from "@/components/sync/status-pill";
-import { db } from "@/db/local-db";
-import { seedDevData, seedHistory } from "@/db/seed";
-import { useSession } from "@/features/auth/session";
+import { signIn, signOut, useSession, useSignedIn } from "@/features/auth/session";
+import { fetchMe } from "@/lib/api/auth";
 import { allowed, homeFor } from "@/lib/permissions/nav";
 import { WarehouseSwitcher } from "./warehouse-switcher";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { role, name } = useSession();
   const router = useRouter();
+  const signedIn = useSignedIn();
+  useEffect(() => { if (!signedIn) router.replace("/login"); }, [signedIn, router]);
+  // The server decides who is signed in and with which role. localStorage is only a display cache, so a stale or hand-edited
+  // value is replaced (or cleared) as soon as the server can be reached. Offline, the cached value carries on.
+  // Nothing from the app is shown until that check has answered (or failed offline), so a stale cache never flashes the dashboard.
+  const [checked, setChecked] = useState(false);
   useEffect(() => {
-    // A device with no accounts is a new install: start with the welcome screen.
-    void seedDevData().then(seedHistory).then(() => db.users.count()).then((n) => { if (n === 0) router.replace("/login"); });
-  }, [router]);
+    if (!signedIn) return;
+    fetchMe().then((u) => (u ? signIn(u) : signOut()), () => undefined).finally(() => setChecked(true));
+  }, [signedIn]);
   // Desktop scrolls this pane, not the page, so a new screen must start at the top itself.
   const pane = useRef<HTMLElement>(null);
   const path = usePathname();
   useEffect(() => {
     pane.current?.scrollTo(0, 0);
   }, [path]);
-  // A screen this role may not use sends them home instead of showing a half-empty page. The server enforces the same rule.
+  // A screen this role may not use sends them home instead of showing a half-empty page. This only tidies the UI: the server checks the role again on every data API.
   const ok = allowed(role, path);
+  // Only while signed in: after sign-out the role falls back to the lowest one, and redirecting that "role" home would beat the /login redirect.
   useEffect(() => {
-    if (!ok) router.replace(homeFor(role));
-  }, [ok, role, router]);
+    if (signedIn && !ok) router.replace(homeFor(role));
+  }, [signedIn, ok, role, router]);
+
+  // Signed out: drop the whole frame at once. Otherwise a slow /login (3G) leaves the lowest role's menu, Sales included, on screen.
+  if (!signedIn) return <div className="grid min-h-dvh place-items-center"><LogoMark /></div>;
 
   return (
     <div className="flex min-h-dvh md:h-dvh md:overflow-hidden print:h-auto print:overflow-visible">
@@ -43,7 +52,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="hidden text-sm font-medium text-muted lg:block">{name}</span>
           </div>
         </header>
-        <main ref={pane} id="main" className="flex-1 px-4 md:overflow-y-auto print:overflow-visible py-6 pb-28 md:px-8 md:pb-10">{ok ? children : null}</main>
+        <main ref={pane} id="main" className="flex-1 px-4 md:overflow-y-auto print:overflow-visible py-6 pb-28 md:px-8 md:pb-10">{ok && signedIn && checked ? children : null}</main>
       </div>
       <BottomNav role={role} />
     </div>

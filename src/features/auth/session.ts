@@ -17,11 +17,10 @@ const listeners = new Set<() => void>();
 const subscribe = (cb: () => void) => (listeners.add(cb), () => void listeners.delete(cb));
 const emit = () => listeners.forEach((l) => l());
 
-// ponytail: until the auth phase there is no password or server session, so this device simply remembers who signed in.
-// No saved sign-in falls back to the first admin so a fresh dev database still opens.
-const FALLBACK: Session = { id: "owner-1", name: "Owner", role: "owner", warehouseIds: [] };
+// Placeholder for the one render before AppShell redirects to /login. It is the least-privileged role and sees no warehouse.
+const FALLBACK: Session = { id: "", name: "", role: "warehouse", warehouseIds: [] };
 
-export function signIn(u: AppUser) {
+export function signIn(u: Pick<AppUser, "id" | "name" | "role" | "warehouseIds">) {
   localStorage.setItem(KEY, JSON.stringify({ id: u.id, name: u.name, role: u.role, warehouseIds: u.warehouseIds } satisfies Session));
   emit();
 }
@@ -29,6 +28,9 @@ export function signOut() {
   localStorage.removeItem(KEY);
   emit();
 }
+
+/** False when nobody has signed in on this device: AppShell then sends the visitor to /login. */
+export const useSignedIn = () => useSyncExternalStore(subscribe, () => localStorage.getItem(KEY) !== null, () => true);
 
 export function useSession(): Session {
   const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(KEY), () => null);
