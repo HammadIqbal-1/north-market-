@@ -2,22 +2,29 @@
 
 import { useEffect, useState } from "react";
 
-export type Connection = "online" | "unstable" | "offline";
+export type Connection = "online" | "slow" | "unstable" | "offline";
 
-const PROBE_MS = 30_000;
+const PROBE_MS = 30_000; // while all is well
+const RECHECK_MS = 5_000; // while it is not, so "back online" shows within seconds
 const TIMEOUT_MS = 4_000;
+const SLOW_MS = 1_500;
+
+/** The rule that turns one probe into a state. Offline wins; an answer is slow when late; no answer while "online" is unstable. */
+export function classify({ onLine, ok, ms }: { onLine: boolean; ok: boolean; ms: number }): Connection {
+  if (!onLine) return "offline";
+  if (!ok) return "unstable";
+  return ms > SLOW_MS ? "slow" : "online";
+}
 
 async function probe(): Promise<Connection> {
-  if (!navigator.onLine) return "offline";
   const start = performance.now();
-  try {
-    const res = await fetch("/api/health", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (!res.ok) return "unstable";
-    return performance.now() - start > 2_000 ? "unstable" : "online";
-  } catch {
-    // Browser says online but the API didn't answer in time.
-    return navigator.onLine ? "unstable" : "offline";
+  let ok = false;
+  if (navigator.onLine) {
+    try {
+      ok = (await fetch("/api/health", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) })).ok;
+    } catch { /* no answer in time */ }
   }
+  return classify({ onLine: navigator.onLine, ok, ms: performance.now() - start });
 }
 
 /** Verified connection state: browser hint + real API probe. */
@@ -26,14 +33,21 @@ export function useConnection(): Connection {
 
   useEffect(() => {
     let alive = true;
-    const run = () => void probe().then((s) => alive && setState(s));
+    let timer: ReturnType<typeof setTimeout>;
+    const run = () => {
+      clearTimeout(timer);
+      void probe().then((s) => {
+        if (!alive) return;
+        setState(s);
+        timer = setTimeout(run, s === "online" ? PROBE_MS : RECHECK_MS);
+      });
+    };
     run();
-    const timer = setInterval(run, PROBE_MS);
     window.addEventListener("online", run);
     window.addEventListener("offline", run);
     return () => {
       alive = false;
-      clearInterval(timer);
+      clearTimeout(timer);
       window.removeEventListener("online", run);
       window.removeEventListener("offline", run);
     };
