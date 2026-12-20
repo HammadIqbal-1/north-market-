@@ -12,13 +12,14 @@ beforeEach(async () => {
   await db.stock.bulkPut([{ productId: "a", warehouseId: "w1", quantity: 5 }, { productId: "b", warehouseId: "w1", quantity: 1 }]);
 });
 
-it("sale: one bill, one outbox entry, stock out per line, numbered", async () => {
+it("sale: one bill, one outbox entry, stock out per line, temporary label", async () => {
   const bill = await recordBill({ kind: "sale", warehouse: wh, userId: "u", lines: [{ productId: "a", quantity: 2 }, { productId: "b", quantity: 1 }] });
-  expect(bill).toMatchObject({ billNo: "S-WH1-0001", total: 22.5 });
+  expect(bill).toMatchObject({ total: 22.5 });
+  expect(bill.billNo).toMatch(/^S-NEW-[0-9A-F]{6}$/); // the server gives the official number on sync
   expect((await db.stock.get(["a", "w1"]))?.quantity).toBe(3);
   expect(await db.movements.count()).toBe(2);
   expect(await db.outbox.count()).toBe(1); // the bill is the synced unit
-  expect((await recordBill({ kind: "sale", warehouse: wh, userId: "u", lines: [{ productId: "a", quantity: 1 }] })).billNo).toBe("S-WH1-0002");
+  expect((await recordBill({ kind: "sale", warehouse: wh, userId: "u", lines: [{ productId: "a", quantity: 1 }] })).billNo).not.toBe(bill.billNo);
 });
 
 it("sale: one short line aborts the whole bill", async () => {

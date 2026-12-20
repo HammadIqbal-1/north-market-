@@ -18,7 +18,7 @@ const sell = () => recordBill({ kind: "sale", warehouse: wh, userId: "u", lines:
 it("finds a sale by a messy scan and refuses purchase bills", async () => {
   const sale = await sell();
   const purchase = await recordBill({ kind: "purchase", warehouse: wh, userId: "u", lines: [{ productId: "a", quantity: 1 }] });
-  expect((await findSalesByNumber("  s-wh1-0001 ")).map((b) => b.id)).toEqual([sale.id]);
+  expect((await findSalesByNumber(`  ${sale.billNo.toLowerCase()} `)).map((b) => b.id)).toEqual([sale.id]);
   expect(await findSalesByNumber(purchase.billNo)).toEqual([]);
   expect(await findSalesByNumber("")).toEqual([]);
 });
@@ -26,7 +26,14 @@ it("finds a sale by a messy scan and refuses purchase bills", async () => {
 it("returns every sale that shares a bill number, so the cashier can choose", async () => {
   const a = await sell();
   await db.bills.add({ ...a, id: "other-device", warehouseId: "w2" });
-  expect((await findSalesByNumber("S-WH1-0001")).map((b) => b.id).sort()).toEqual([a.id, "other-device"].sort());
+  expect((await findSalesByNumber(a.billNo)).map((b) => b.id).sort()).toEqual([a.id, "other-device"].sort());
+});
+
+it("an offline receipt still finds its sale after the server gives the official number", async () => {
+  const a = await sell();
+  await db.bills.update(a.id, { billNo: "S-WH1-0042", clientNo: a.billNo }); // what a sync does
+  expect((await findSalesByNumber(a.billNo)).map((b) => b.id)).toEqual([a.id]);
+  expect((await findSalesByNumber("s-wh1-0042")).map((b) => b.id)).toEqual([a.id]);
 });
 
 it("recent returns and today's tiles can be limited to some warehouses", async () => {
@@ -42,9 +49,10 @@ it("recent returns and today's tiles can be limited to some warehouses", async (
 it("restock return puts pieces back with a ledger entry and one sync item", async () => {
   const bill = await sell();
   const r = await ret(bill, 2);
-  expect(r).toMatchObject({ returnNo: "R-WH1-0001", total: 20, restock: true, billNo: bill.billNo });
+  expect(r).toMatchObject({ total: 20, restock: true, billNo: bill.billNo });
+  expect(r.returnNo).toMatch(/^R-NEW-[0-9A-F]{6}$/);
   expect((await db.stock.get(["a", "w1"]))?.quantity).toBe(7);
-  expect(await db.movements.filter((m) => m.reference === "R-WH1-0001").toArray()).toMatchObject([{ type: "return", quantityDelta: 2, sync: "pending" }]);
+  expect(await db.movements.filter((m) => m.reference === r.returnNo).toArray()).toMatchObject([{ type: "return", quantityDelta: 2, sync: "pending" }]);
   expect((await db.outbox.toArray()).filter((o) => o.kind === "return")).toHaveLength(1);
 });
 

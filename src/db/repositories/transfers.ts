@@ -1,7 +1,6 @@
 import { db } from "@/db/local-db";
 import type { Transfer, TransferCommand } from "@/types/inventory";
 import { applyMovement, InsufficientStockError } from "./movements";
-import { nextSeq } from "./numbering";
 
 /** Raised when a step doesn't fit the transfer's status, e.g. dispatching twice or receiving before dispatch. */
 export class TransferStateError extends Error {}
@@ -57,10 +56,10 @@ export const createTransfer = ({ source, destinationId, lines, userId, dispatch 
 
     const products = await db.products.bulkGet(lines.map((l) => l.productId));
     const now = Date.now();
-    // ponytail: numbers are per device+source warehouse; the server may renumber. The UUID is the real key.
-    const number = `T-${source.code}-${String(await nextSeq(`seq:transfer:${source.id}`)).padStart(4, "0")}`;
+    // Temporary label; the server assigns the official transfer number when it syncs.
+    const tid = crypto.randomUUID();
     const draft: Transfer = {
-      id: crypto.randomUUID(), number, sourceId: source.id, destinationId, status: "draft", createdBy: userId, createdAt: now, sync: "pending",
+      id: tid, number: `T-NEW-${tid.slice(0, 6).toUpperCase()}`, sourceId: source.id, destinationId, status: "draft", createdBy: userId, createdAt: now, sync: "pending",
       lines: lines.map((l, i) => {
         const p = products[i];
         if (!p) throw new Error("A product on this transfer is no longer in the catalogue.");

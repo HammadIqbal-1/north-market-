@@ -1,7 +1,6 @@
 import { db } from "@/db/local-db";
 import type { Bill, ReturnReason, SalesReturn } from "@/types/inventory";
 import { applyMovement } from "./movements";
-import { nextSeq } from "./numbering";
 
 export class ReturnTooManyError extends Error {
   constructor(public product: string, public remaining: number) {
@@ -27,7 +26,8 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export async function findSalesByNumber(code: string): Promise<Bill[]> {
   const c = code.trim();
   if (!c) return [];
-  const bills = await db.bills.where("billNo").equalsIgnoreCase(c).toArray();
+  const lc = c.toLowerCase(); // the official number, or the temporary label an offline receipt was printed with
+  const bills = await db.bills.filter((b) => b.billNo.toLowerCase() === lc || b.clientNo?.toLowerCase() === lc).toArray();
   return bills.filter((b) => b.kind === "sale").sort((a, b) => b.clientCreatedAt - a.clientCreatedAt);
 }
 
@@ -77,10 +77,9 @@ export async function recordReturn({ bill, lines, reason, restock, userId }: Ret
       return { ...sold, quantity: l.quantity };
     });
 
-    // ponytail: return numbers are per device+warehouse like bill numbers; the server may renumber.
-    const code = bill.billNo.split("-")[1] ?? "WH";
-    const returnNo = `R-${code}-${String(await nextSeq(`seq:return:${bill.warehouseId}`)).padStart(4, "0")}`;
+    // Temporary label; the server assigns the official return number when it syncs.
     const id = crypto.randomUUID();
+    const returnNo = `R-NEW-${id.slice(0, 6).toUpperCase()}`;
     if (restock)
       for (const [i, l] of returned.entries())
         await applyMovement({ productId: l.productId, warehouseId: bill.warehouseId, type: "return", quantityDelta: l.quantity, reference: returnNo, userId, transactionId: `${id}:${i}` }, false);

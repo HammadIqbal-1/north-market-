@@ -15,7 +15,8 @@ beforeEach(async () => {
 
 it("draft moves no stock; dispatch takes from source; receive adds to destination", async () => {
   const t = await make();
-  expect(t).toMatchObject({ number: "T-WH1-0001", status: "draft" });
+  expect(t).toMatchObject({ status: "draft" });
+  expect(t.number).toMatch(/^T-NEW-[0-9A-F]{6}$/);
   expect([await qty("w1"), await qty("w2")]).toEqual([5, 0]);
   await dispatchTransfer(t.id, "u");
   expect([await qty("w1"), await qty("w2")]).toEqual([2, 0]); // in transit: nowhere yet

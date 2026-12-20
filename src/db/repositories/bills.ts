@@ -1,7 +1,6 @@
 import { db } from "@/db/local-db";
 import type { Bill, BillKind } from "@/types/inventory";
 import { applyMovement, InsufficientStockError } from "./movements";
-import { nextSeq } from "./numbering";
 
 export interface BillInput {
   kind: BillKind;
@@ -27,11 +26,9 @@ export async function recordBill({ kind, warehouse, lines, userId }: BillInput):
       return { productId: p.id, name: p.name, sku: p.sku, quantity: l.quantity, unitPrice: kind === "sale" ? p.sellingPrice : p.purchasePrice };
     });
 
-    // ponytail: bill numbers are unique per device+warehouse; the server may renumber. IDs (UUID) are the real key.
-    const seq = await nextSeq(`seq:${kind}:${warehouse.id}`);
-    const billNo = `${kind === "sale" ? "S" : "P"}-${warehouse.code}-${String(seq).padStart(4, "0")}`;
-
+    // A temporary label: the server hands out the official number when the bill syncs, and it replaces this one.
     const id = crypto.randomUUID();
+    const billNo = `${kind === "sale" ? "S" : "P"}-NEW-${id.slice(0, 6).toUpperCase()}`;
     for (const [i, l] of billLines.entries()) {
       try {
         await applyMovement(

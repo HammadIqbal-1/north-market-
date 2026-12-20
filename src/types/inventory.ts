@@ -87,6 +87,8 @@ export interface Bill {
   id: string;
   kind: BillKind;
   billNo: string;
+  /** The temporary label printed while offline, kept after the server gives the official number. */
+  clientNo?: string;
   warehouseId: string;
   lines: BillLine[];
   total: number;
