@@ -41,10 +41,12 @@ export function BillScreen({ kind }: { kind: BillKind }) {
   const [saving, setSaving] = useState(false);
   const [receipt, setReceipt] = useState<Bill | null>(null);
   const recent = useLiveQuery(
-    () => db.bills.where("[kind+clientCreatedAt]").between([kind, 0], [kind, Infinity]).reverse().filter((b) => allBills || b.createdBy === userId).limit(8).toArray(),
-    [kind, allBills, userId],
+    () => db.bills.where("[kind+clientCreatedAt]").between([kind, 0], [kind, Infinity]).reverse().filter((b) => b.warehouseId === warehouse?.id && (allBills || b.createdBy === userId)).limit(8).toArray(),
+    [kind, allBills, userId, warehouse?.id],
   );
 
+  // A bill made by someone else shows that person's name when this device knows them (admins do), never a raw id.
+  const seller = useLiveQuery(async () => (receipt && receipt.createdBy !== userId ? (await db.users.get(receipt.createdBy))?.name : undefined), [receipt?.createdBy, userId]);
   const today = useLiveQuery(async () => {
     const from = new Date().setHours(0, 0, 0, 0);
     const bills = await db.bills.where("[kind+clientCreatedAt]").between([kind, from], [kind, Infinity]).filter((b) => b.warehouseId === warehouse?.id && (allBills || b.createdBy === userId)).toArray();
@@ -93,7 +95,7 @@ export function BillScreen({ kind }: { kind: BillKind }) {
     return (
       // Actions sit above the bill on phones and beside it (sticky) on desktop, so a long bill never pushes them off screen.
       <div className="mx-auto grid max-w-3xl gap-4 md:grid-cols-[22rem_1fr] md:items-start md:gap-8 print:block">
-        <Receipt bill={receipt} servedBy={receipt.createdBy === userId ? name : receipt.createdBy} />
+        <Receipt bill={receipt} servedBy={receipt.createdBy === userId ? name : (seller ?? "Staff")} />
         <aside className="order-first card p-4 md:sticky md:top-0 md:order-none print:hidden">
           <p className="text-sm text-muted">{receipt.kind === "sale" ? "Sale" : "Purchase"} {receipt.billNo}</p>
           <p className="text-3xl font-extrabold tracking-tight tabular-nums">{formatMoney(receipt.total)}</p>
