@@ -124,10 +124,30 @@ code localhost:3000/forgot                                                    # 
 - **CSP is Report-Only.** Signed-in screens (scanner, receipt printing) have not been loaded with DevTools open. Switch `HEADER` in `src/proxy.ts` to `Content-Security-Policy` only after that is clean.
 - **The service worker's API rule** (`NetworkOnly` for `/api/*`) is built into the production bundle but has no automated test. It is off in `next dev`.
 - **Trusted-device list and revoke** does not exist yet.
-- **Sessions are not revoked** on password change, role change or deactivation, because those routes do not exist yet. They must call `SessionModel.deleteMany({ userId })` when added.
-- **Data APIs** (products, stock, sync) do not exist yet. When they do, each needs the probe set in `.claude/skills/north-secure-api/SKILL.md`: no cookie, forged cookie, wrong role, wrong warehouse, malformed body, expecting 401, 401, 403, 403, 400.
-- **Cost prices** are stored in each browser's local database for salesmen until the server decides what each device receives (`docs/roles.md`).
+- **Sessions are revoked** on role change, warehouse change and deactivation (`updateUser`, tested). A password change route does not exist yet; it must do the same.
+- **Data APIs** exist (section 6). The probes that need real sessions (wrong role, wrong warehouse, malformed body) run as automated route tests, not by hand against a live server.
+- **Cost prices** are no longer sent to salesmen: the server omits `purchasePrice` (the device stores 0). Cost prices already in a salesman's browser from older builds are cleared when the device binds to an account (`adoptAccount`).
 - **Cloudflare's deeper multi-agent audit** was not run, only its single-pass static read. Run it again before launch.
+
+## 6. Data APIs (added 2026-12-19)
+
+Routes: `GET/POST /api/products`, `PATCH /api/products/:id`, `GET/POST /api/warehouses`, `PATCH /api/warehouses/:id`, `GET/POST /api/users`, `PATCH /api/users/:id` (owner), `POST /api/sync/push`, `GET /api/sync/pull`, `GET /api/inventory/movements` (owner). All are `route()` handlers, JSON only, same-origin only, `Cache-Control: no-store`, bodies capped (100 KB, push 1 MB), Zod `.strict()`.
+
+Probes run against the live dev server (2026-12-19), no session needed:
+
+| Probe | Expected | Result |
+| --- | --- | --- |
+| GET each route, no cookie | 401 | 401 (5 of 5) |
+| GET each route, forged `ns_session` | 401 | 401 (5 of 5) |
+| POST `/api/sync/push`, no cookie | 401 | 401 |
+| POST `/api/sync/push`, forged cookie, malformed body | 401 (auth before parsing) | 401 |
+| POST `/api/products`, `Sec-Fetch-Site: cross-site` | 403 | 403 |
+| POST `/api/products`, `text/plain` | 415 | 415 |
+| PATCH `/api/users/x`, no cookie | 401 | 401 |
+
+Probes that need a real session run in `src/server/services/*.test.ts` against `northstock_test`: salesman gets 403 on every owner route and on `/api/inventory/movements`; a salesman's push of a purchase, movement, transfer, product, warehouse or a sale in another warehouse is `rejected` while a legal sale in the same batch is accepted; `{"$ne":null}` ids, unknown keys, 51-item batches and 2 MB bodies are 400/413 with no database text; the same transaction id sent three times in parallel changes stock once; two parallel sales for the last unit leave exactly one winner; two owners demoting each other at once leave one owner; a salesman's pull holds no `purchasePrice`, purchase bill, movement, transfer or other warehouse.
+
+Known limits: rejected commands write an audit row and a receipt each (a salesman at the rate limit could add up to 6,000 rows a minute; add a TTL if that matters). Two first-ever stock rows created in the same instant can raise a duplicate-key error that the ledger retries up to twice, then answers 500 so the client retries.
 
 ## 5. Before launch
 

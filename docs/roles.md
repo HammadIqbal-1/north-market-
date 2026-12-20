@@ -29,7 +29,7 @@ Open question from the design review: who receives deliveries and moves stock be
 - `AppShell` calls `allowed(role, path)`. A screen the role may not use sends them to `homeFor(role)` (Sales for a salesman) instead of showing a half-empty page.
 - `src/lib/permissions/permissions.ts` holds the finer rules as `Permission`s: `cost`, `stock`, `bills`. Use `useCan("cost")` in a component. Adding a role later means adding one row to `PERMISSIONS` and the nav table.
 - `useActiveWarehouse` limits a salesman to the warehouses on their account, so the switcher, Sales and Inventory only ever show those.
-- `src/features/auth/session.ts` remembers who signed in on this device (`north.session` in localStorage). The Login screen looks the username up in the local users table. There is no password until the server exists.
+- `src/features/auth/session.ts` remembers who signed in on this device (`north.session` in localStorage). It is a display cache only: `/api/auth/me` and every API route decide on the server.
 
 ## Rules that must also live on the server
 
@@ -41,5 +41,5 @@ Hiding things in the UI is a convenience, not security. When the backend arrives
 
 ## Known limits today
 
-- Sign-in is username only and signing out leaves the device on the fallback Admin if someone opens a screen directly. Real sessions come with the auth phase.
-- The local database on a shared computer still holds cost prices in IndexedDB; hiding them in the UI does not protect against someone opening the browser tools. Accept this for the offline phase, or strip cost from salesmen's synced data once the server decides what each device receives.
+- Sign-in is by email, password and an emailed code on a new device. People are added by an owner on the Users screen (online only) and set their own password with Forgot password.
+- The server now decides what each device receives: a salesman's sync never includes `purchasePrice` (stored as 0 locally), purchase bills, movements, transfers or other warehouses. Data already in a browser from older builds is cleared the first time the device signs in to a server account.
