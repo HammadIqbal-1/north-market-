@@ -48,11 +48,14 @@ export async function currentUser(): Promise<Me | null> {
   return u ? { id: u._id, name: u.name, email: u.email, role: u.role, warehouseIds: u.warehouseIds } : null;
 }
 
+/** Owners may use every warehouse; everyone else only the ones on their account. */
+export const canUseWarehouse = (me: Pick<Me, "role" | "warehouseIds">, warehouseId: string) => me.role === "owner" || me.warehouseIds.includes(warehouseId);
+
 /** The guard every protected route calls first. 401 = not signed in, 403 = wrong role or warehouse. */
 export async function requireUser(opts: { roles?: Role[]; warehouseId?: string } = {}) {
   const me = await currentUser();
   if (!me) throw new AuthError(401, "Sign in required.");
   if (opts.roles && !opts.roles.includes(me.role)) throw new AuthError(403, "Not allowed.");
-  if (opts.warehouseId && me.role !== "owner" && !me.warehouseIds.includes(opts.warehouseId)) throw new AuthError(403, "Not allowed for this warehouse.");
+  if (opts.warehouseId && !canUseWarehouse(me, opts.warehouseId)) throw new AuthError(403, "Not allowed for this warehouse.");
   return me;
 }
