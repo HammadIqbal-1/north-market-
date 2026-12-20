@@ -159,3 +159,16 @@ run("only a wrong code from the browser that asked counts as a failure, so a str
   expect(await a.finishLogin("one@example.com", "999999", undefined).catch((e) => e)).not.toBe(a.WRONG_CODE);
   expect(await a.finishLogin("one@example.com", "999999", bind).catch((e) => e)).toBe(a.WRONG_CODE); // the real browser, wrong code
 });
+
+run("one browser stays trusted for everyone who signs in on it, so a second person does not make the first need a code again", async () => {
+  const a = await A(), { UserModel } = await import("./models");
+  const first = (await UserModel.findOne({ email: "one@example.com" }))!;
+  await UserModel.create({ _id: "second-person", name: "Second", email: "second@example.com", passwordHash: "x", role: "warehouse", warehouseIds: [], active: true });
+  const browser = await a.trustDevice(first._id); // the admin passes a code on this browser
+  const again = await a.trustDevice("second-person", browser); // a salesman signs in on the same browser
+  expect(again).toBe(browser); // the browser keeps its one tag instead of getting a new one
+  expect(await a.isTrustedDevice("one@example.com", browser)).toBe(true); // the admin is still recognised
+  expect(await a.isTrustedDevice("second@example.com", browser)).toBe(true);
+  expect(await a.trustDevice(first._id, "short")).not.toBe("short"); // a made-up tag is never kept
+  expect((await UserModel.findById(first._id).lean())!.trustedDevices.length).toBeLessThanOrEqual(5);
+});

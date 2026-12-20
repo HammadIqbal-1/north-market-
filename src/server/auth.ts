@@ -36,7 +36,7 @@ export async function isTrustedDevice(email: string, deviceToken: string) {
   return !!user?.trustedDevices.includes(hmac(deviceToken));
 }
 
-const BAD_CODE = new AuthError(400, "That code is wrong or has expired.");
+export const BAD_CODE = new AuthError(400, "That code is wrong or has expired.");
 /** Same answer to the caller as BAD_CODE, but a distinct object: only this one is counted toward the email-wide failure ceiling.
  * A request without the cookie of the browser that asked is BAD_CODE, so a stranger cannot fill the real person's ceiling. */
 export const WRONG_CODE = new AuthError(400, "That code is wrong or has expired.");
@@ -95,10 +95,15 @@ export async function finishLogin(email: string, code: string, bind?: string) {
   return user;
 }
 
-/** Remembers this browser after a successful OTP. Returns the cookie value. */
-export async function trustDevice(userId: string) {
-  const token = randomBytes(32).toString("base64url");
-  await UserModel.updateOne({ _id: userId }, { $push: { trustedDevices: { $each: [hmac(token)], $slice: -5 } } });
+/**
+ * Remembers this browser after a successful OTP and returns the cookie value. A browser keeps ONE tag: when it already has a real
+ * one (from anyone who signed in on it before) that tag is reused and added to this person too, so a salesman signing in on the
+ * admin's browser does not make the admin's next sign-in ask for a code again. A made-up value is never kept.
+ */
+export async function trustDevice(userId: string, existing?: string) {
+  const token = existing && /^[A-Za-z0-9_-]{32,}$/.test(existing) ? existing : randomBytes(32).toString("base64url");
+  const h = hmac(token);
+  await UserModel.updateOne({ _id: userId, trustedDevices: { $ne: h } }, { $push: { trustedDevices: { $each: [h], $slice: -5 } } });
   return token;
 }
 
