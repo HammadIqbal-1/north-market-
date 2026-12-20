@@ -10,7 +10,9 @@ export function Providers({ children }: { children: ReactNode }) {
     () => new QueryClient({ defaultOptions: { queries: { networkMode: "offlineFirst", staleTime: 30_000 } } }),
   );
   return (
-    <SerwistProvider swUrl="/serwist/sw.js" disable={process.env.NODE_ENV !== "production"}>
+    // reloadOnOnline off: the library's default reloads the whole page whenever the connection returns, which would wipe a form
+    // someone is filling in. useSync and the status pill already react to "online" themselves.
+    <SerwistProvider swUrl="/serwist/sw.js" disable={process.env.NODE_ENV !== "production"} reloadOnOnline={false}>
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     </SerwistProvider>
   );
