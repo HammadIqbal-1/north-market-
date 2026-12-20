@@ -20,7 +20,7 @@ const lines = (l: Doc[]) => l.map((x) => ({ productId: x.productId, name: x.name
 const wire = {
   stock: (s: Doc) => ({ productId: s.productId, warehouseId: s.warehouseId, quantity: s.quantity, seq: s.seq }),
   movement: (m: Doc) => ({ transactionId: m._id, productId: m.productId, warehouseId: m.warehouseId, type: m.type, quantityDelta: m.quantityDelta, reason: m.reason, reference: m.reference, userId: m.userId, clientCreatedAt: m.clientCreatedAt, seq: m.seq }),
-  bill: (b: Doc) => ({ id: b._id, kind: b.kind, billNo: b.billNo, warehouseId: b.warehouseId, lines: lines(b.lines), total: b.total, createdBy: b.createdBy, clientCreatedAt: b.clientCreatedAt, seq: b.seq }),
+  bill: (b: Doc) => ({ id: b._id, kind: b.kind, billNo: b.billNo, clientNo: b.clientNo, warehouseId: b.warehouseId, lines: lines(b.lines), total: b.total, createdBy: b.createdBy, clientCreatedAt: b.clientCreatedAt, seq: b.seq }),
   ret: (r: Doc) => ({ id: r._id, returnNo: r.returnNo, billId: r.billId, billNo: r.billNo, warehouseId: r.warehouseId, lines: lines(r.lines), total: r.total, reason: r.reason, restock: r.restock, createdBy: r.createdBy, clientCreatedAt: r.clientCreatedAt, seq: r.seq }),
   transfer: (t: Doc) => ({ id: t._id, number: t.number, sourceId: t.sourceId, destinationId: t.destinationId, lines: lines(t.lines), status: t.status, createdBy: t.createdBy, createdAt: ms(t.createdAt), dispatchedBy: t.dispatchedBy, dispatchedAt: ms(t.dispatchedAt), receivedBy: t.receivedBy, receivedAt: ms(t.receivedAt), cancelledAt: ms(t.cancelledAt), seq: t.seq }),
 };

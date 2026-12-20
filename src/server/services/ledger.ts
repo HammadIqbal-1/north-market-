@@ -1,7 +1,7 @@
 import mongoose, { type ClientSession } from "mongoose";
 import type { Command, PushResult } from "@/lib/validation/sync";
 import { AuthError } from "../auth";
-import { audit, nextSeq } from "../ledger-base";
+import { audit, nextNo, nextSeq } from "../ledger-base";
 import { BillModel, MovementModel, ProductModel, ReceiptModel, ReturnModel, StockModel, TransferModel, WarehouseModel } from "../models";
 import { canUseWarehouse, type Me } from "../session";
 import { saveProduct, saveWarehouse } from "./catalogue";
@@ -72,7 +72,9 @@ async function doBill(me: Me, dev: string, cmd: Of<"bill">, s: S) {
   const b = cmd.payload;
   if (me.role !== "owner" && (b.kind !== "sale" || !canUseWarehouse(me, b.warehouseId))) throw no(DENIED);
   if (await BillModel.exists({ _id: b.id }).session(s)) return;
-  await openWarehouse(b.warehouseId, s);
+  const wh = await openWarehouse(b.warehouseId, s);
+  // The server owns the official number. What the device sent is only its temporary label.
+  const billNo = await nextNo(s, `${b.kind === "sale" ? "S" : "P"}-${wh.code}`);
   const prods = await productMap(b.lines.map((l) => l.productId), s);
   const lines = b.lines.map((l) => {
     const p = prods.get(l.productId);
@@ -82,9 +84,9 @@ async function doBill(me: Me, dev: string, cmd: Of<"bill">, s: S) {
     return { productId: p._id, name: p.name, sku: p.sku, quantity: l.quantity, unitPrice: me.role === "owner" ? l.unitPrice : p.sellingPrice };
   });
   for (const [i, l] of lines.entries()) {
-    await addMovement(me, dev, { _id: `${b.id}:${i}`, productId: l.productId, warehouseId: b.warehouseId, type: b.kind === "sale" ? "stock_out" : "stock_in", quantityDelta: b.kind === "sale" ? -l.quantity : l.quantity, reference: b.billNo, clientCreatedAt: cmd.clientCreatedAt, name: l.name }, s);
+    await addMovement(me, dev, { _id: `${b.id}:${i}`, productId: l.productId, warehouseId: b.warehouseId, type: b.kind === "sale" ? "stock_out" : "stock_in", quantityDelta: b.kind === "sale" ? -l.quantity : l.quantity, reference: billNo, clientCreatedAt: cmd.clientCreatedAt, name: l.name }, s);
   }
-  await BillModel.create([{ _id: b.id, kind: b.kind, billNo: b.billNo, warehouseId: b.warehouseId, lines, total: round2(lines.reduce((n, l) => n + l.quantity * l.unitPrice, 0)), createdBy: me.id, clientCreatedAt: cmd.clientCreatedAt, seq: await nextSeq(s) }], { session: s });
+  await BillModel.create([{ _id: b.id, kind: b.kind, billNo, clientNo: b.billNo, warehouseId: b.warehouseId, lines, total: round2(lines.reduce((n, l) => n + l.quantity * l.unitPrice, 0)), createdBy: me.id, clientCreatedAt: cmd.clientCreatedAt, seq: await nextSeq(s) }], { session: s });
 }
 
 async function doReturn(me: Me, dev: string, cmd: Of<"return">, s: S) {
@@ -95,6 +97,7 @@ async function doReturn(me: Me, dev: string, cmd: Of<"return">, s: S) {
   // Touching the bill first makes two simultaneous returns against it conflict, so the "still returnable" check below can't be raced.
   const bill = await BillModel.findOneAndUpdate({ _id: r.billId, kind: "sale", warehouseId: r.warehouseId }, { $inc: { rev: 1 } }, { returnDocument: "after", session: s }).lean();
   if (!bill) throw no("That sale isn't on the server.");
+  const returnNo = await nextNo(s, `R-${(await WarehouseModel.findById(r.warehouseId).session(s).lean())?.code ?? "WH"}`);
   const billLines = linesOf(bill), sold = sumBy(billLines);
   const done = sumBy((await ReturnModel.find({ billId: r.billId }).session(s).lean()).flatMap(linesOf));
   const want = sumBy(r.lines);
@@ -105,9 +108,9 @@ async function doReturn(me: Me, dev: string, cmd: Of<"return">, s: S) {
   }
   const lines = [...want].map(([pid, quantity]) => ({ productId: pid, name: price.get(pid)!.name, sku: price.get(pid)!.sku, quantity, unitPrice: price.get(pid)!.unitPrice ?? 0 }));
   if (r.restock) {
-    for (const [i, l] of lines.entries()) await addMovement(me, dev, { _id: `${r.id}:${i}`, productId: l.productId, warehouseId: r.warehouseId, type: "return", quantityDelta: l.quantity, reference: r.returnNo, clientCreatedAt: cmd.clientCreatedAt }, s);
+    for (const [i, l] of lines.entries()) await addMovement(me, dev, { _id: `${r.id}:${i}`, productId: l.productId, warehouseId: r.warehouseId, type: "return", quantityDelta: l.quantity, reference: returnNo, clientCreatedAt: cmd.clientCreatedAt }, s);
   }
-  await ReturnModel.create([{ _id: r.id, returnNo: r.returnNo, billId: r.billId, billNo: bill.billNo, warehouseId: r.warehouseId, lines, total: round2(lines.reduce((n, l) => n + l.quantity * l.unitPrice, 0)), reason: r.reason, restock: r.restock, createdBy: me.id, clientCreatedAt: cmd.clientCreatedAt, seq: await nextSeq(s) }], { session: s });
+  await ReturnModel.create([{ _id: r.id, returnNo, billId: r.billId, billNo: bill.billNo, warehouseId: r.warehouseId, lines, total: round2(lines.reduce((n, l) => n + l.quantity * l.unitPrice, 0)), reason: r.reason, restock: r.restock, createdBy: me.id, clientCreatedAt: cmd.clientCreatedAt, seq: await nextSeq(s) }], { session: s });
 }
 
 async function doTransfer(me: Me, dev: string, cmd: Of<"transfer">, s: S) {
@@ -119,11 +122,11 @@ async function doTransfer(me: Me, dev: string, cmd: Of<"transfer">, s: S) {
   if (p.action === "create") {
     if (cur) return;
     if (p.sourceId === p.destinationId) throw no("Pick two different warehouses.");
-    await openWarehouse(p.sourceId, s); await openWarehouse(p.destinationId, s);
+    const src = await openWarehouse(p.sourceId, s); await openWarehouse(p.destinationId, s);
     const want = sumBy(p.lines), prods = await productMap([...want.keys()], s);
     if (want.size !== p.lines.length) throw no("Each product can appear once.");
     const lines = [...want].map(([pid, quantity]) => { const pr = prods.get(pid); if (!pr) throw no("A product on this transfer doesn't exist."); return { productId: pid, name: pr.name, sku: pr.sku, quantity }; });
-    await TransferModel.create([{ _id: p.id, number: p.number, sourceId: p.sourceId, destinationId: p.destinationId, lines, status: "draft", createdBy: me.id, seq: await nextSeq(s) }], { session: s });
+    await TransferModel.create([{ _id: p.id, number: await nextNo(s, `T-${src.code}`), sourceId: p.sourceId, destinationId: p.destinationId, lines, status: "draft", createdBy: me.id, seq: await nextSeq(s) }], { session: s });
     await audit(s, me.id, "transfer.create", "transfer", p.id, { from: p.sourceId, to: p.destinationId });
     return;
   }

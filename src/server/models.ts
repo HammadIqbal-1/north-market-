@@ -160,6 +160,8 @@ const Bill = new Schema({
   _id: id,
   kind: { type: String, enum: ["sale", "purchase"], required: true },
   billNo: { type: String, required: true },
+  /** The temporary label the device printed while offline; kept so an old receipt can still be found. */
+  clientNo: String,
   warehouseId: { type: String, required: true },
   lines: { type: [Line], required: true },
   total: { type: Number, required: true },
@@ -170,6 +172,7 @@ const Bill = new Schema({
   seq: { type: Number, default: 0, index: true },
 }, { versionKey: false });
 Bill.index({ warehouseId: 1, seq: 1 });
+Bill.index({ warehouseId: 1, kind: 1, billNo: 1 }, { unique: true });
 
 const Return = new Schema({
   _id: id,
@@ -186,6 +189,7 @@ const Return = new Schema({
   seq: { type: Number, default: 0, index: true },
 }, { versionKey: false });
 Return.index({ warehouseId: 1, seq: 1 });
+Return.index({ warehouseId: 1, returnNo: 1 }, { unique: true });
 
 const Transfer = new Schema({
   _id: id,
@@ -200,6 +204,7 @@ const Transfer = new Schema({
   cancelledAt: Date,
   seq: { type: Number, default: 0, index: true },
 }, { versionKey: false, timestamps: true });
+Transfer.index({ number: 1 }, { unique: true });
 
 /** Who did what, when. Never holds passwords, codes, tokens or cookies. */
 const AuditLog = new Schema({

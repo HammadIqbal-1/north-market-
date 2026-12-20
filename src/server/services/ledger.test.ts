@@ -251,3 +251,17 @@ run("another user cannot reuse someone else's transaction id", async () => {
   await apply(owner, c);
   expect((await apply({ ...owner, id: "o-2" }, c)).status).toBe("rejected");
 });
+
+run("the server numbers bills, returns and transfers itself: unique, in order, and a retry uses no number", async () => {
+  const a = bill("w-1", [line("p-1", 1)]), b = bill("w-1", [line("p-1", 1)]), c = bill("w-2", [line("p-1", 1)]);
+  await apply(owner, move("p-1", "w-1", 9)); await apply(owner, move("p-1", "w-2", 9));
+  for (const x of [a, a, b, c]) expect((await apply(owner, x)).status).toBe("accepted"); // a is sent twice
+  const m = await M(), no = async (id: string) => (await m.BillModel.findById(id).lean())?.billNo;
+  expect([await no(a.transactionId), await no(b.transactionId), await no(c.transactionId)]).toEqual(["S-WH1-0001", "S-WH1-0002", "S-WH2-0001"]);
+  expect((await m.BillModel.findById(a.transactionId).lean())?.clientNo).toBe("S-WH1-0001"); // what the device sent, kept for an old receipt
+  const r = ret(a.transactionId, "w-1", [line("p-1", 1)]); await apply(owner, r); await apply(owner, r);
+  expect((await m.ReturnModel.findById(r.transactionId).lean())).toMatchObject({ returnNo: "R-WH1-0001", billNo: "S-WH1-0001" });
+  const [i1, i2] = [id(), id()], t1 = xfer("create", i1), t2 = xfer("create", i2);
+  await apply(owner, t1); await apply(owner, t2);
+  expect([(await m.TransferModel.findById(i1).lean())?.number, (await m.TransferModel.findById(i2).lean())?.number]).toEqual(["T-WH1-0001", "T-WH1-0002"]);
+});
