@@ -10,15 +10,16 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TextField } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { db } from "@/db/local-db";
-import { saveUser, setUserActive, UserError } from "@/db/repositories/users";
+import { editUser, inviteUser } from "@/db/repositories/users";
 import { useSession } from "@/features/auth/session";
+import { ApiError } from "@/lib/api/auth";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { userSchema } from "@/lib/validation/user";
 import { ROLE_LABEL } from "@/lib/permissions/permissions";
 import type { AppUser, Role } from "@/types/inventory";
 
-type Form = { id?: string; name: string; username: string; role: Role; warehouseIds: string[] } | null;
+type Form = { id?: string; name: string; email: string; role: Role; warehouseIds: string[] } | null;
 
 const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
 
@@ -35,7 +36,7 @@ export default function Users() {
   }, []);
 
   const [form, setForm] = useState<Form>(null);
-  const [errors, setErrors] = useState<{ name?: string; username?: string; form?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; email?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
   const [off, setOff] = useState<AppUser | null>(null);
   const [offError, setOffError] = useState<string>();
@@ -48,14 +49,16 @@ export default function Users() {
     const parsed = userSchema.safeParse(form);
     if (!parsed.success) {
       const f = z.flattenError(parsed.error).fieldErrors;
-      return setErrors({ name: f.name?.[0], username: f.username?.[0] });
+      return setErrors({ name: f.name?.[0], email: f.email?.[0] });
     }
     setBusy(true);
     try {
-      await saveUser(parsed.data, form.id);
+      const { name, email, role, warehouseIds } = parsed.data;
+      if (form.id) await editUser(form.id, { name, role, warehouseIds });
+      else await inviteUser({ name, email, role, warehouseIds });
       close();
     } catch (e) {
-      setErrors({ form: e instanceof UserError ? e.message : "Couldn't save on this device. Try again." });
+      setErrors({ form: e instanceof ApiError ? e.message : "Couldn't save. Try again." });
     } finally {
       setBusy(false);
     }
@@ -65,11 +68,11 @@ export default function Users() {
     if (!off) return;
     setBusy(true);
     try {
-      await setUserActive(off.id, false, me.id);
+      await editUser(off.id, { active: false });
       setOff(null);
       setOffError(undefined);
     } catch (e) {
-      setOffError(e instanceof UserError ? e.message : "Couldn't save on this device. Try again.");
+      setOffError(e instanceof ApiError ? e.message : "Couldn't save. Try again.");
     } finally {
       setBusy(false);
     }
@@ -78,10 +81,10 @@ export default function Users() {
   return (
     <div className="mx-auto max-w-6xl">
       <PageHero title="Users" subtitle="Who can sign in, and which warehouse each person works in."
-        actions={<Button variant="light" onClick={() => setForm({ name: "", username: "", role: "warehouse", warehouseIds: [] })}><Plus aria-hidden className="size-5" />Add user</Button>}
+        actions={<Button variant="light" onClick={() => setForm({ name: "", email: "", role: "warehouse", warehouseIds: [] })}><Plus aria-hidden className="size-5" />Add user</Button>}
         stats={data && [["People", String(data.users.length)], ["Owners", String(data.users.filter((u) => u.role === "owner").length)], ["Warehouse staff", String(data.users.filter((u) => u.role === "warehouse").length)], ["Switched off", String(data.users.filter((u) => !u.active).length)]]} />
       <p className="mt-4 card p-3 text-sm text-muted">
-        Each person signs in with their own account, even on a shared warehouse computer. Passwords are set on the server once it goes live. Disabling an account blocks sign-in but keeps their history.
+        Each person signs in with their own account, even on a shared warehouse computer. After you add someone, they open Sign in → Forgot password with their email to choose their own password. Disabling an account blocks sign-in but keeps their history. Adding and changing people needs an internet connection.
       </p>
 
       {data === undefined ? (
@@ -101,14 +104,14 @@ export default function Users() {
                     <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", u.role === "owner" ? "bg-ink text-sand" : "bg-sand text-ink")}>{ROLE_LABEL[u.role]}</span>
                     {!u.active && <span className="rounded-full bg-ink/10 px-2 py-0.5 text-xs font-semibold text-muted">Disabled</span>}
                   </p>
-                  <p className="text-sm text-muted">@{u.username} · {u.role === "owner" ? "All warehouses" : u.warehouseIds.map(whName).join(", ")}</p>
+                  <p className="text-sm text-muted">{u.email ?? u.username} · {u.role === "owner" ? "All warehouses" : u.warehouseIds.map(whName).join(", ")}</p>
                   <p className="mt-0.5 text-sm text-muted">{a ? `${a.bills} ${a.bills === 1 ? "bill" : "bills"} · ${a.changes} stock ${a.changes === 1 ? "change" : "changes"}${a.last ? ` · last ${formatDateTime(a.last)}` : ""}` : "No activity on this device yet"}</p>
                 </div>
                 <div className="flex gap-2 [&>button]:w-20">
-                  <Button size="sm" variant="secondary" onClick={() => setForm({ id: u.id, name: u.name, username: u.username, role: u.role, warehouseIds: u.warehouseIds })}>Edit</Button>
+                  <Button size="sm" variant="secondary" onClick={() => setForm({ id: u.id, name: u.name, email: u.email ?? u.username, role: u.role, warehouseIds: u.warehouseIds })}>Edit</Button>
                   {u.active
                     ? <Button size="sm" variant="secondary" disabled={u.id === me.id} title={u.id === me.id ? "You can't disable your own account" : undefined} onClick={() => { setOffError(undefined); setOff(u); }}>Disable</Button>
-                    : <Button size="sm" variant="secondary" onClick={() => void setUserActive(u.id, true, me.id)}>Enable</Button>}
+                    : <Button size="sm" variant="secondary" onClick={() => void editUser(u.id, { active: true }).catch(() => undefined)}>Enable</Button>}
                 </div>
               </li>
             );
@@ -119,7 +122,7 @@ export default function Users() {
       <ConfirmDialog open={form !== null} title={form?.id ? "Edit user" : "Add user"} confirmLabel={form?.id ? "Save" : "Add user"} busy={busy} error={errors.form} onConfirm={() => void submit()} onClose={close}>
         <div className="space-y-3">
           <TextField label="Full name" name="name" value={form?.name ?? ""} error={errors.name} onChange={(e) => setForm((f) => f && { ...f, name: e.target.value })} />
-          <TextField label="Username" name="username" value={form?.username ?? ""} error={errors.username} autoCapitalize="none" hint="They sign in with this." onChange={(e) => setForm((f) => f && { ...f, username: e.target.value })} />
+          <TextField label="Email" name="email" type="email" value={form?.email ?? ""} error={errors.email} autoCapitalize="none" disabled={!!form?.id} hint={form?.id ? "The email can't be changed." : "They sign in with this."} onChange={(e) => setForm((f) => f && { ...f, email: e.target.value })} />
           <div>
             <p className="text-sm font-medium">Role</p>
             <Segmented className="mt-1.5" label="Role" value={form?.role ?? "warehouse"} onChange={(role) => setForm((f) => f && { ...f, role })} options={[["warehouse", ROLE_LABEL.warehouse], ["owner", ROLE_LABEL.owner]]} />

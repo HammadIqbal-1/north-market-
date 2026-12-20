@@ -9,7 +9,8 @@ import { ImportPanel } from "@/components/products/import-panel";
 import { Button } from "@/components/ui/button";
 import { inputClass, TextField } from "@/components/ui/field";
 import { db } from "@/db/local-db";
-import { saveUser, UserError } from "@/db/repositories/users";
+import { inviteUser } from "@/db/repositories/users";
+import { ApiError } from "@/lib/api/auth";
 import { saveWarehouse, WarehouseError } from "@/db/repositories/warehouses";
 import { usePref, type Prefs } from "@/features/settings/prefs";
 import { userSchema } from "@/lib/validation/user";
@@ -107,17 +108,17 @@ function Team({ warehouses }: { warehouses: { id: string; name: string }[] }) {
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
-    const p = userSchema.safeParse({ name: f.get("name"), username: f.get("username"), role: "warehouse", warehouseIds: [f.get("warehouse")].filter(Boolean) });
+    const p = userSchema.safeParse({ name: f.get("name"), email: f.get("email"), role: "warehouse", warehouseIds: [f.get("warehouse")].filter(Boolean) });
     if (!p.success) return setError(p.error.issues[0].message);
-    try { await saveUser(p.data); form.reset(); setError(""); }
-    catch (err) { setError(err instanceof UserError ? err.message : "Could not save the account."); }
+    try { await inviteUser(p.data); form.reset(); setError(""); }
+    catch (err) { setError(err instanceof ApiError ? err.message : "Could not add this person. Try again."); }
   }
   return (
     <Step title="Add your team" text="Each salesman gets their own account and sells from one warehouse. They never see cost prices.">
-      <Added items={(team ?? []).map((u) => `${u.name} (${u.username})`)} />
+      <Added items={(team ?? []).map((u) => `${u.name} (${u.email ?? u.username})`)} />
       <form onSubmit={add} className="grid gap-3 sm:grid-cols-2" noValidate>
         <TextField name="name" label="Name" autoComplete="off" />
-        <TextField name="username" label="Username" autoCapitalize="none" autoComplete="off" />
+        <TextField name="email" label="Email" type="email" autoCapitalize="none" autoComplete="off" />
         <label className="block text-sm font-medium">
           Warehouse
           <select name="warehouse" className={inputClass} defaultValue={warehouses[0]?.id}>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>

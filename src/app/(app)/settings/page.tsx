@@ -7,6 +7,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { db } from "@/db/local-db";
+import { listFailed } from "@/db/repositories/outbox";
+import { discardFailed, retryFailed, syncNow } from "@/features/sync/engine";
 import { ROLE_LABEL } from "@/lib/permissions/permissions";
 import { useSession } from "@/features/auth/session";
 import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
@@ -17,7 +19,7 @@ import { beep } from "@/lib/beep";
 import { download } from "@/lib/download";
 import { cn } from "@/lib/utils";
 
-const SECTIONS = [["appearance", "Appearance"], ["bills", "Bills"], ["scanning", "Scanning"], ["warehouse", "Warehouse"], ["data", "Data on this device"], ["about", "App and account"]] as const;
+const SECTIONS = [["appearance", "Appearance"], ["bills", "Bills"], ["scanning", "Scanning"], ["warehouse", "Warehouse"], ["issues", "Sync issues"], ["data", "Data on this device"], ["about", "App and account"]] as const;
 
 function Section({ id, title, intro, children }: { id: string; title: string; intro?: string; children: ReactNode }) {
   return (
@@ -75,6 +77,9 @@ export default function Settings() {
     waiting: await db.outbox.where("state").anyOf("pending", "syncing", "failed").count(),
   }), []);
 
+  const failed = useLiveQuery(listFailed, []);
+  const [discardError, setDiscardError] = useState("");
+
   useEffect(() => {
     void Promise.resolve(navigator.storage?.estimate?.()).then((e) => {
       if (e) setStorage({ used: e.usage ?? 0, quota: e.quota ?? 0 });
@@ -123,6 +128,25 @@ export default function Settings() {
                 {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>
             </Row>
+          </Section>
+
+          <Section id="issues" title="Sync issues" intro="Changes the server refused. They stay here, nothing is lost. Fix the cause (for example add the missing stock), then retry.">
+            {failed && failed.length > 0 ? (
+              <>
+                {failed.map((f) => (
+                  <Row key={f.id} label={f.what} hint={f.reason}>
+                    <span className="flex items-center gap-3">
+                      <span className="text-sm text-muted">{new Date(f.at).toLocaleDateString()}</span>
+                      {(f.kind === "warehouse" || f.kind === "product") && (
+                        <Button size="sm" variant="secondary" onClick={() => void discardFailed(f.id).then(() => setDiscardError(""), (e: Error) => setDiscardError(e.message))}>Discard</Button>
+                      )}
+                    </span>
+                  </Row>
+                ))}
+                {discardError && <p role="alert" className="px-4 py-2 text-sm text-maple">{discardError}</p>}
+                <Row label={`${failed.length} ${failed.length === 1 ? "change" : "changes"} waiting`}><Button variant="secondary" onClick={() => void retryFailed().then(syncNow)}>Retry all</Button></Row>
+              </>
+            ) : <p className="px-4 py-3 text-sm text-muted">Nothing needs attention.</p>}
           </Section>
 
           <Section id="data" title="Data on this device" intro="North works offline, so your records live here first and are sent to the server when you're connected.">
