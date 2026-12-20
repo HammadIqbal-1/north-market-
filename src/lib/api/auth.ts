@@ -5,10 +5,11 @@ export interface ServerUser { id: string; name: string; email: string; role: Rol
 /** Message is safe to show to the person using the app. */
 export class ApiError extends Error {}
 
-async function post<T>(url: string, body: unknown): Promise<T> {
+/** One JSON call to our own API. Errors carry the server's safe message; a failed fetch means "offline". */
+export async function send<T>(method: string, url: string, body: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   } catch {
     throw new ApiError("You're offline. Connect to the internet to do this.");
   }
@@ -17,12 +18,14 @@ async function post<T>(url: string, body: unknown): Promise<T> {
   return json as T;
 }
 
+const post = <T>(url: string, body: unknown) => send<T>("POST", url, body);
+
 export const registerAdmin = (name: string, email: string, password: string) => post<{ ok: true }>("/api/auth/register", { name, email, password });
 export const verifySignup = (email: string, code: string, password: string) => post<{ user: ServerUser }>("/api/auth/verify", { purpose: "signup", email, code, password });
 export const login = (email: string, password: string) => post<{ user: ServerUser } | { otp: true }>("/api/auth/login", { email, password });
 export const verifyLogin = (email: string, code: string) => post<{ user: ServerUser }>("/api/auth/verify", { purpose: "new-device", email, code });
-/** Best effort: the device signs out locally even if the server cannot be reached. */
-export const logout = () => post("/api/auth/logout", {}).catch(() => undefined);
+/** True when the server ended the session. False means it may still be open (offline or an error): the caller must say so. */
+export const logout = (): Promise<boolean> => post("/api/auth/logout", {}).then(() => true, () => false);
 
 /** null means the server says nobody is signed in on this device (401). Network failure throws, so offline work carries on. */
 export async function fetchMe(): Promise<ServerUser | null> {
