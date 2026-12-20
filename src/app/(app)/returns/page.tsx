@@ -114,7 +114,7 @@ export default function Returns() {
           <ul className="mt-2 divide-y divide-border">
             {choices.map((b) => (
               <li key={b.id}><button type="button" onClick={() => void open(b)} className="flex min-h-12 w-full items-center justify-between gap-3 py-2 text-left">
-                <span>{b.billNo} <span className="text-sm text-muted">{formatDateTime(b.clientCreatedAt)}, {b.lines.length} {b.lines.length === 1 ? "item" : "items"}</span></span>
+                <span>{b.billNo}{b.clientNo && b.clientNo !== b.billNo && <span className="text-sm text-muted"> (receipt {b.clientNo})</span>} <span className="text-sm text-muted">{formatDateTime(b.clientCreatedAt)}, {b.lines.length} {b.lines.length === 1 ? "item" : "items"}</span></span>
                 <span className="font-semibold tabular-nums">{formatMoney(b.total)}</span>
               </button></li>
             ))}
@@ -124,7 +124,7 @@ export default function Returns() {
 
       {bill && (
         <section aria-label="Bill" className="card mt-2 p-4 md:p-6">
-          <p className="text-sm text-muted">{bill.billNo} · {formatDateTime(bill.clientCreatedAt)}</p>
+          <p className="text-sm text-muted">{bill.billNo} · {formatDateTime(bill.clientCreatedAt)}{bill.clientNo && bill.clientNo !== bill.billNo && <> · receipt label {bill.clientNo}</>}</p>
           <ul className="mt-2 divide-y divide-border">
             {lines.map((l) => (
               <li key={l.productId} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
