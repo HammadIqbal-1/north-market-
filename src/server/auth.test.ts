@@ -106,9 +106,14 @@ run("reset: unknown email sends nothing, wrong code fails, right code changes th
   await UserModel.deleteMany({ email: "one@example.com" });
   await UserModel.create({ _id: "reset-user", name: "R", email: "one@example.com", passwordHash: await (await import("./password")).hashPassword("a-long-password"), role: "owner" });
   const before = sent.length;
-  await a.startReset("nobody@example.com");
+  const none = await a.startReset("nobody@example.com");
+  expect(none.send).toBeUndefined();
   expect(sent.length).toBe(before);
-  const bind = await a.startReset("one@example.com");
+  // The mail is sent after the answer, so a known email is not slower than an unknown one by the length of an SMTP round trip.
+  const known = await a.startReset("one@example.com");
+  expect(sent.length).toBe(before);
+  await known.send!();
+  const bind = known.bind;
   const code = last();
   const u = (await UserModel.findOne({ email: "one@example.com" }))!;
   await SessionModel.create({ _id: "s1", userId: u._id, expiresAt: new Date(Date.now() + 1e6) });
@@ -119,4 +124,38 @@ run("reset: unknown email sends nothing, wrong code fails, right code changes th
   await expect(a.startLogin("one@example.com", "a-long-password")).rejects.toMatchObject({ status: 401 });
   expect(await a.startLogin("one@example.com", "brand-new-password")).toMatchObject({ otp: true }); // old trusted devices were forgotten
   await expect(a.finishReset("one@example.com", code, "x-another-password", bind)).rejects.toMatchObject({ status: 400 }); // code is single use
+});
+
+run("re-issuing a code does not give back the wrong guesses already used", async () => {
+  const a = await A();
+  const first = (await a.startLogin("one@example.com", "brand-new-password")) as { bind: string };
+  for (let i = 0; i < 3; i++) await expect(a.finishLogin("one@example.com", "999999", first.bind)).rejects.toMatchObject({ status: 400 });
+  const again = (await a.startLogin("one@example.com", "brand-new-password")) as { bind: string }; // a fresh code is emailed
+  const good = last();
+  for (let i = 0; i < 2; i++) await expect(a.finishLogin("one@example.com", "999999", again.bind)).rejects.toMatchObject({ status: 400 });
+  // five wrong tries in total across both codes: the right one is now refused too
+  await expect(a.finishLogin("one@example.com", good, again.bind)).rejects.toMatchObject({ status: 400 });
+});
+
+run("failure counters: only recorded failures block, and a trusted device is recognised", async () => {
+  const a = await A();
+  for (let i = 0; i < 5; i++) await a.assertUnder("f:k", 3); // asking never counts
+  for (let i = 0; i < 3; i++) await a.recordFailure("f:k", 60);
+  await expect(a.assertUnder("f:k", 3)).rejects.toMatchObject({ status: 429 });
+  await a.assertUnder("f:other", 3); // another key is untouched
+
+  const { UserModel } = await import("./models");
+  const u = (await UserModel.findOne({ email: "one@example.com" }))!;
+  const token = await a.trustDevice(u._id);
+  expect(await a.isTrustedDevice("one@example.com", token)).toBe(true);
+  expect(await a.isTrustedDevice("one@example.com", "forged")).toBe(false);
+  expect(await a.isTrustedDevice("nobody@example.com", token)).toBe(false);
+});
+
+run("only a wrong code from the browser that asked counts as a failure, so a stranger cannot fill the owner's ceiling", async () => {
+  const a = await A();
+  const { bind } = (await a.startLogin("one@example.com", "brand-new-password")) as { bind: string };
+  expect(await a.finishLogin("one@example.com", "999999", "someone-elses-cookie").catch((e) => e)).not.toBe(a.WRONG_CODE); // no matching cookie
+  expect(await a.finishLogin("one@example.com", "999999", undefined).catch((e) => e)).not.toBe(a.WRONG_CODE);
+  expect(await a.finishLogin("one@example.com", "999999", bind).catch((e) => e)).toBe(a.WRONG_CODE); // the real browser, wrong code
 });

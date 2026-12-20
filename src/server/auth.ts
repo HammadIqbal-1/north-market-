@@ -19,7 +19,27 @@ export async function limit(key: string, max: number, seconds: number) {
   if (row.n > max) throw new AuthError(429, "Too many attempts. Wait a few minutes and try again.");
 }
 
+/**
+ * Ceilings that count only failures. `limit` counts every request, so a stranger who knows an email could fill it and lock that
+ * person out. Here asking costs nothing; only a recorded failure (wrong password, wrong code) counts toward the ceiling.
+ */
+export async function assertUnder(key: string, max: number) {
+  const row = await RateLimitModel.findOne({ _id: key, expiresAt: { $gt: new Date() } }).lean();
+  if (row && row.n >= max) throw new AuthError(429, "Too many attempts. Wait a few minutes and try again.");
+}
+export async function recordFailure(key: string, seconds: number) {
+  await RateLimitModel.updateOne({ _id: key }, { $inc: { n: 1 }, $setOnInsert: { expiresAt: new Date(Date.now() + seconds * 1000) } }, { upsert: true });
+}
+/** A browser that already passed an emailed code for this account. It skips the email-wide failure ceiling, so a stranger filling it cannot block the real person. */
+export async function isTrustedDevice(email: string, deviceToken: string) {
+  const user = await UserModel.findOne({ email, active: true }).select("trustedDevices").lean();
+  return !!user?.trustedDevices.includes(hmac(deviceToken));
+}
+
 const BAD_CODE = new AuthError(400, "That code is wrong or has expired.");
+/** Same answer to the caller as BAD_CODE, but a distinct object: only this one is counted toward the email-wide failure ceiling.
+ * A request without the cookie of the browser that asked is BAD_CODE, so a stranger cannot fill the real person's ceiling. */
+export const WRONG_CODE = new AuthError(400, "That code is wrong or has expired.");
 
 const dummyHash = hashPassword("not-a-real-password"); // burned on unknown emails so timing does not reveal who has an account
 
@@ -38,9 +58,9 @@ export async function startSignup(name: string, email: string, password: string)
  * inbox belongs to that attempt and the owner's password will not match, so the takeover fails instead of succeeding. */
 export async function finishSignup(email: string, code: string, password: string) {
   const otp = await consumeOtp(email, "signup", code);
-  if (!otp) throw BAD_CODE;
+  if (!otp) throw WRONG_CODE;
   const { name, passwordHash } = otp.payload as { name: string; passwordHash: string };
-  if (!(await verifyPassword(password, passwordHash))) throw BAD_CODE;
+  if (!(await verifyPassword(password, passwordHash))) throw WRONG_CODE;
   // A lock left behind with no owner (a sign-up that failed half way, or an owner deleted by hand) must not block sign-up forever,
   // so a lock older than 5 minutes is cleared while no user exists. A fresh one means another sign-up is finishing right now.
   if (!(await UserModel.exists({}))) {
@@ -69,7 +89,7 @@ export async function finishLogin(email: string, code: string, bind?: string) {
   const row = await OtpModel.findById(`new-device:${email}`);
   const want = (row?.payload as { bind?: string } | undefined)?.bind;
   if (!bind || !want || hmac(bind) !== want) throw BAD_CODE;
-  if (!(await consumeOtp(email, "new-device", code))) throw BAD_CODE;
+  if (!(await consumeOtp(email, "new-device", code))) throw WRONG_CODE;
   const user = await UserModel.findOne({ email, active: true });
   if (!user) throw BAD_CODE;
   return user;
@@ -82,11 +102,19 @@ export async function trustDevice(userId: string) {
   return token;
 }
 
-/** Emails a reset code if the account exists. Always returns a browser-binding token so the reply is identical for unknown emails. */
+/**
+ * Prepares a reset code if the account exists. Always returns a browser-binding token so the reply is identical for unknown emails.
+ * The mail itself is returned as `send` for the caller to run after the answer has gone out: waiting for the mail server only when
+ * the account exists would make the response slower for real accounts and show which emails have one.
+ */
 export async function startReset(email: string) {
   const bind = randomBytes(24).toString("base64url");
-  if (await UserModel.exists({ email, active: true })) await sendOtpMail(email, await issueOtp(email, "reset", { bind: hmac(bind) }), "reset");
-  return bind;
+  let send: (() => Promise<void>) | undefined;
+  if (await UserModel.exists({ email, active: true })) {
+    const code = await issueOtp(email, "reset", { bind: hmac(bind) });
+    send = () => sendOtpMail(email, code, "reset");
+  }
+  return { bind, send };
 }
 
 /** Needs the code and the cookie from the browser that asked. A new password signs out every device and forgets trusted devices. */
@@ -94,7 +122,7 @@ export async function finishReset(email: string, code: string, password: string,
   const row = await OtpModel.findById(`reset:${email}`); // checked before the code is counted, as in finishLogin
   const want = (row?.payload as { bind?: string } | undefined)?.bind;
   if (!bind || !want || hmac(bind) !== want) throw BAD_CODE;
-  if (!(await consumeOtp(email, "reset", code))) throw BAD_CODE;
+  if (!(await consumeOtp(email, "reset", code))) throw WRONG_CODE;
   const user = await UserModel.findOneAndUpdate({ email, active: true }, { passwordHash: await hashPassword(password), trustedDevices: [] });
   if (!user) throw BAD_CODE;
   await SessionModel.deleteMany({ userId: user._id });

@@ -12,13 +12,25 @@ export function hmac(value: string) {
   return createHmac("sha256", s).update(value).digest("hex");
 }
 
-/** Replaces any pending code for this purpose and email. Returns the plain code to email. */
+/**
+ * Replaces any pending code for this purpose and email. Returns the plain code to email.
+ * Wrong guesses already used carry over to the new code while the old one is still live, so asking for a fresh code is not a way
+ * to get five more tries. A row that has used them all keeps its old expiry too, so re-issuing cannot extend the lock.
+ */
 export async function issueOtp(email: string, purpose: Purpose, payload?: unknown) {
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const now = new Date();
   await OtpModel.findByIdAndUpdate(
     `${purpose}:${email}`,
-    { codeHash: hmac(`${email}:${code}`), attempts: 0, expiresAt: new Date(Date.now() + TTL_MS), payload },
-    { upsert: true },
+    [
+      { $set: { attempts: { $cond: [{ $gt: ["$expiresAt", now] }, { $ifNull: ["$attempts", 0] }, 0] } } },
+      { $set: {
+        codeHash: hmac(`${email}:${code}`),
+        payload: { $literal: payload ?? null }, // $literal: a stored value that starts with "$" must not be read as a field name
+        expiresAt: { $cond: [{ $gte: ["$attempts", MAX_TRIES] }, "$expiresAt", new Date(now.getTime() + TTL_MS)] },
+      } },
+    ],
+    { upsert: true, updatePipeline: true },
   );
   return code;
 }
