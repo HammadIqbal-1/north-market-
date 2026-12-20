@@ -195,6 +195,24 @@ run("a transfer moves stock once: draft, dispatch, receive, and replays change n
   expect((await apply(owner, xfer("cancel", t))).status).toBe("rejected");
 });
 
+run("a salesman can receive a dispatched transfer into their own warehouse and do nothing else with transfers", async () => {
+  const shop = { ...clerk, id: "c-2", warehouseIds: ["w-2"] }; // works at the destination
+  await apply(owner, move("p-1", "w-1", 10));
+  const t = id(), t2 = id();
+  expect((await apply(shop, xfer("create", t2))).status).toBe("rejected");
+  await apply(owner, xfer("create", t));
+  expect((await apply(shop, xfer("dispatch", t))).status).toBe("rejected");
+  expect((await apply(shop, xfer("cancel", t))).status).toBe("rejected");
+  expect((await apply(shop, xfer("receive", t))).status).toBe("rejected"); // still a draft: nothing was sent yet
+  await apply(owner, xfer("dispatch", t));
+  expect((await apply(clerk, xfer("receive", t))).status).toBe("rejected"); // works at the source, not the destination
+  expect(await qty("p-1", "w-2")).toBe(0);
+  expect((await apply(shop, xfer("receive", t))).status).toBe("accepted");
+  expect(await qty("p-1", "w-2")).toBe(4);
+  const m = await M();
+  expect((await m.TransferModel.findById(t).lean())?.receivedBy).toBe("c-2"); // who took delivery is recorded
+});
+
 run("dispatching more than the source holds is rejected and the transfer stays a draft", async () => {
   await apply(owner, move("p-1", "w-1", 2));
   const t = id();

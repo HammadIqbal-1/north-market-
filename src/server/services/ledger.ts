@@ -112,7 +112,8 @@ async function doReturn(me: Me, dev: string, cmd: Of<"return">, s: S) {
 
 async function doTransfer(me: Me, dev: string, cmd: Of<"transfer">, s: S) {
   const p = cmd.payload;
-  if (me.role !== "owner") throw no(DENIED);
+  // A salesman may only take delivery (receive) of a transfer headed to one of their own warehouses; everything else is the admin's.
+  if (me.role !== "owner" && p.action !== "receive") throw no(DENIED);
   const cur = await TransferModel.findById(p.id).session(s);
   const step = (set: Record<string, unknown>) => nextSeq(s).then((seq) => TransferModel.updateOne({ _id: p.id }, { $set: { ...set, seq } }, { session: s }));
   if (p.action === "create") {
@@ -127,6 +128,7 @@ async function doTransfer(me: Me, dev: string, cmd: Of<"transfer">, s: S) {
     return;
   }
   if (!cur) throw no("That transfer isn't on the server.");
+  if (me.role !== "owner" && !me.warehouseIds.includes(cur.destinationId)) throw no(DENIED);
   // Lines and warehouses always come from the stored transfer, never from the command.
   if (p.action === "dispatch") {
     if (cur.status === "dispatched" || cur.status === "received") return;
