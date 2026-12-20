@@ -59,7 +59,8 @@ export async function pull(me: Me, cursor: number, pageSize = 300) {
     owner ? page(MovementModel.find(after).sort({ seq: 1 }).limit(pageSize).lean<Doc[]>()) : Promise.resolve([] as Doc[]),
     page(BillModel.find({ ...after, ...mine, ...(owner ? {} : { kind: "sale" }) }).sort({ seq: 1 }).limit(pageSize).lean<Doc[]>()),
     page(ReturnModel.find({ ...after, ...mine }).sort({ seq: 1 }).limit(pageSize).lean<Doc[]>()),
-    owner ? page(TransferModel.find(after).sort({ seq: 1 }).limit(pageSize).lean<Doc[]>()) : Promise.resolve([] as Doc[]),
+    // A salesman only sees what is on its way to, or arrived at, their own warehouses: no drafts, nothing leaving or cancelled.
+    page(TransferModel.find({ ...after, ...(owner ? {} : { destinationId: { $in: me.warehouseIds }, status: { $in: ["dispatched", "received"] } }) }).sort({ seq: 1 }).limit(pageSize).lean<Doc[]>()),
   ]);
   const users = await UserModel.find({ ...after, ...(owner ? {} : { _id: me.id }) }).sort({ seq: 1 }).limit(1000).lean<Doc[]>();
 
@@ -77,7 +78,8 @@ export async function pull(me: Me, cursor: number, pageSize = 300) {
     movements: upTo(movements).map(wire.movement),
     bills: upTo(bills).map(wire.bill),
     returns: upTo(returns).map(wire.ret),
-    transfers: upTo(transfers).map(wire.transfer),
+    transfers: upTo(transfers).map((t) => (owner ? wire.transfer(t) : { ...wire.transfer(t), createdBy: undefined, dispatchedBy: undefined })), // who on staff did what stays with the admin
+    userIds: await UserModel.find(owner ? {} : { _id: me.id }).distinct("_id"),
     users: users.filter((u) => !hasMore || (u.seq ?? 0) <= next).map((u) => toWireUser(u as never)),
   };
 }

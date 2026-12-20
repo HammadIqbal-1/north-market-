@@ -169,6 +169,17 @@ describe("pull", () => {
     expect(calls[1].url).toContain("cursor=70");
   });
 
+  it("stores a person's job title and who invited them, and forgets people the server no longer lists", async () => {
+    await db.users.bulkPut([
+      { id: "gone", name: "Gone", username: "gone@example.com", email: "gone@example.com", role: "warehouse", warehouseIds: ["w1"], active: true, createdAt: 1 },
+      { id: "u1", name: "Sam", username: "sam@example.com", email: "sam@example.com", role: "warehouse", warehouseIds: ["w1"], active: true, createdAt: 1 },
+    ]);
+    serve(() => json(emptyPull({ userIds: ["u1"], users: [{ id: "u1", name: "Sam", email: "sam@example.com", role: "warehouse", warehouseIds: ["w1"], active: true, seq: 3, jobTitle: "Counter staff", invitedByName: "Mashail", joinedAt: 1700000000000 }] })));
+    await pullChanges();
+    expect(await db.users.get("u1")).toMatchObject({ jobTitle: "Counter staff", invitedByName: "Mashail", joinedAt: 1700000000000 });
+    expect(await db.users.get("gone")).toBeUndefined();
+  });
+
   it("follows hasMore until the server is done", async () => {
     let n = 0;
     serve(() => json(++n === 1 ? emptyPull({ cursor: 10, hasMore: true, products: [srvProduct("n1")] }) : emptyPull({ cursor: 20, products: [srvProduct("n2")] })));

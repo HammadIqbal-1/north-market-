@@ -188,9 +188,10 @@ async function merge(res: PullResponse) {
       const clash = await db.users.where("username").equals(u.email).first();
       if (clash && clash.id !== u.id) await db.users.delete(clash.id);
       const local = await db.users.get(u.id);
-      const next: AppUser = { id: u.id, name: u.name, username: u.email, email: u.email, role: u.role, warehouseIds: u.warehouseIds, active: u.active, createdAt: local?.createdAt ?? Date.now() };
+      const next: AppUser = { id: u.id, name: u.name, username: u.email, email: u.email, role: u.role, warehouseIds: u.warehouseIds, active: u.active, createdAt: local?.createdAt ?? Date.now(), jobTitle: u.jobTitle, invitedByName: u.invitedByName, joinedAt: u.joinedAt };
       await db.users.put(next);
     }
+    if (res.userIds) { const keep = new Set(res.userIds); for (const id of await db.users.toCollection().primaryKeys()) if (!keep.has(id)) await db.users.delete(id); }
     const prev = ((await db.meta.get("cursor"))?.value as number | undefined) ?? 0;
     await db.meta.put({ key: "cursor", value: Math.max(prev, res.cursor) });
   });

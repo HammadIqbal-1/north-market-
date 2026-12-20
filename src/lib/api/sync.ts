@@ -21,7 +21,9 @@ export interface PullResponse {
   bills: Synced<Bill>[];
   returns: Synced<SalesReturn>[];
   transfers: Synced<Transfer>[];
-  users: { id: string; name: string; email: string; role: Role; warehouseIds: string[]; active: boolean; seq: number }[];
+  users: { id: string; name: string; email: string; role: Role; warehouseIds: string[]; active: boolean; seq: number; jobTitle?: string; invitedByName?: string; joinedAt?: number }[];
+  /** Everyone this device may know about, so people who no longer exist on the server can be forgotten. */
+  userIds?: string[];
 }
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {

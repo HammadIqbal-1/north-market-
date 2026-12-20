@@ -89,6 +89,7 @@ run("pull: an owner gets everything, a salesman gets no cost, no other warehouse
   expect(o.stock).toHaveLength(2);
   expect(o.movements).toHaveLength(2);
   expect(o.users.length).toBeGreaterThanOrEqual(2);
+  expect([...o.userIds].sort()).toEqual([owner, clerk].sort()); // the full list, so a device can forget people who are gone
   expect(JSON.stringify(o)).not.toMatch(/passwordHash|trustedDevices/);
 
   await signInAs(clerk);
@@ -100,7 +101,24 @@ run("pull: an owner gets everything, a salesman gets no cost, no other warehouse
   expect(c.movements).toEqual([]);
   expect(c.transfers).toEqual([]);
   expect(c.users.map((u: { id: string }) => u.id)).toEqual([clerk]);
+  expect(c.userIds).toEqual([clerk]);
   expect(text).not.toMatch(/passwordHash|trustedDevices/);
+});
+
+run("pull: a salesman gets only dispatched or received transfers headed to their warehouse, never drafts or other warehouses", async () => {
+  const m = await M();
+  const { nextSeq } = await import("../ledger-base");
+  const t = async (_id: string, sourceId: string, destinationId: string, status: string) =>
+    m.TransferModel.create({ _id, number: _id, sourceId, destinationId, lines: [{ productId: "p-1", name: "Lamp", sku: "L1", quantity: 2 }], status, createdBy: owner, seq: await nextSeq(null) });
+  await t("t-draft", "w-2", "w-1", "draft");
+  await t("t-coming", "w-2", "w-1", "dispatched");
+  await t("t-done", "w-2", "w-1", "received");
+  await t("t-cancelled", "w-2", "w-1", "cancelled");
+  await t("t-away", "w-1", "w-2", "dispatched");
+  await signInAs(clerk); // works at w-1
+  const c = await (await pull()).json();
+  expect(c.transfers.map((x: { id: string }) => x.id).sort()).toEqual(["t-coming", "t-done"]);
+  expect(JSON.stringify(c.transfers)).not.toMatch(/purchasePrice|createdBy/);
 });
 
 run("pull is incremental: a second pull from the returned cursor is empty until something changes", async () => {

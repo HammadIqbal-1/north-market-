@@ -37,6 +37,10 @@ export interface AppUser {
   /** Disabled accounts keep their history; they are never deleted. */
   active: boolean;
   createdAt: number;
+  /** Set when an admin invited this person: what they do, who invited them, and when they joined. */
+  jobTitle?: string;
+  invitedByName?: string;
+  joinedAt?: number;
 }
 
 export interface Warehouse {
