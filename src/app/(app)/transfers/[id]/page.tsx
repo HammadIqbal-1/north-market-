@@ -12,7 +12,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { InsufficientStockError } from "@/db/repositories/movements";
 import { cancelTransfer, dispatchTransfer, receiveTransfer, TransferStateError } from "@/db/repositories/transfers";
 import { db } from "@/db/local-db";
-import { useSession } from "@/features/auth/session";
+import { useCan, useSession } from "@/features/auth/session";
 import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
 import { formatDateTime } from "@/lib/format";
 
@@ -21,6 +21,7 @@ type Step = "dispatch" | "receive" | "cancel";
 export default function TransferDetail() {
   const { id } = useParams<{ id: string }>();
   const { id: userId } = useSession();
+  const manage = useCan("stock");
   const { active, warehouses } = useActiveWarehouse();
   const t = useLiveQuery(() => db.transfers.get(id), [id]);
   const [step, setStep] = useState<Step | null>(null);
@@ -92,13 +93,13 @@ export default function TransferDetail() {
       {(t.status === "draft" || t.status === "dispatched") && (
         <section aria-labelledby="actions" className="space-y-3">
           <h2 id="actions" className="sr-only">Actions</h2>
-          {t.status === "draft" && (
+          {manage && t.status === "draft" && (
             <div className="flex flex-wrap gap-3">
               <Button size="lg" disabled={!atSource} onClick={() => { setError(""); setStep("dispatch"); }}>Dispatch</Button>
               <Button size="lg" variant="secondary" onClick={() => { setError(""); setStep("cancel"); }}>Cancel draft</Button>
             </div>
           )}
-          {t.status === "draft" && !atSource && <p className="text-sm text-muted">Switch the active warehouse to {name(t.sourceId)} to dispatch.</p>}
+          {manage && t.status === "draft" && !atSource && <p className="text-sm text-muted">Switch the active warehouse to {name(t.sourceId)} to dispatch.</p>}
           {t.status === "dispatched" && (
             <>
               <Button size="lg" disabled={!atDestination} onClick={() => { setError(""); setStep("receive"); }}>Receive</Button>

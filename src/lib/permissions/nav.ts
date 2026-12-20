@@ -23,7 +23,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { href: "/sales", label: "Sales", icon: ShoppingCart, roles: all, primary: ["warehouse"] },
       { href: "/returns", label: "Returns", icon: Undo2, roles: all },
       { href: "/inventory", label: "Inventory", icon: Boxes, roles: all, primary: all },
-      { href: "/transfers", label: "Transfers", icon: Truck, roles: admin, primary: admin },
+      { href: "/transfers", label: "Transfers", icon: Truck, roles: all, primary: all },
       { href: "/purchases", label: "Purchases", icon: Receipt, roles: admin },
     ],
   },
@@ -43,7 +43,7 @@ export const navFor = (role: Role) =>
   NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.roles.includes(role)) })).filter((g) => g.items.length);
 
 /** Screens inside a nav section that need more than the section itself. */
-const EXTRA: { prefix: string; roles: Role[] }[] = [{ prefix: "/inventory/movements", roles: admin }];
+const EXTRA: { prefix: string; roles: Role[] }[] = [{ prefix: "/inventory/movements", roles: admin }, { prefix: "/transfers/new", roles: admin }];
 
 /** Where a role starts, and where it is sent when it opens a screen it may not use. */
 export const homeFor = (role: Role) => navFor(role)[0].items[0].href;

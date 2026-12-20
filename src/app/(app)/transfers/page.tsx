@@ -9,6 +9,7 @@ import { SyncBadge } from "@/components/sync/sync-badge";
 import { TransferStatusBadge } from "@/components/transfers/transfer-status";
 import { ButtonLink } from "@/components/ui/button";
 import { db } from "@/db/local-db";
+import { useCan } from "@/features/auth/session";
 import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,7 @@ type Tab = "incoming" | "outgoing" | "all";
 
 export default function Transfers() {
   const { active, warehouses } = useActiveWarehouse();
+  const manage = useCan("stock"); // admins plan, send and cancel; a salesman only receives
   const [tab, setTab] = useState<Tab>("incoming");
   const transfers = useLiveQuery(() => db.transfers.orderBy("createdAt").reverse().toArray(), []);
   const name = (id: string) => warehouses.find((w) => w.id === id)?.name ?? "Unknown warehouse";
@@ -29,8 +31,8 @@ export default function Transfers() {
   return (
     <div className="mx-auto max-w-6xl">
       <PageHero title="Transfers" subtitle={active ? `Stock moving to and from ${active.name}.` : "Add a warehouse to get started."}
-        actions={<ButtonLink href="/transfers/new" variant="light"><Plus aria-hidden className="size-5" />New transfer</ButtonLink>}
-        stats={[["Waiting to receive", String(toReceive)], ["Incoming", String(incoming.length)], ["Outgoing", String(outgoing.length)], ["All transfers", String(transfers?.length ?? 0)]]} />
+        actions={manage ? <ButtonLink href="/transfers/new" variant="light"><Plus aria-hidden className="size-5" />New transfer</ButtonLink> : undefined}
+        stats={manage ? [["Waiting to receive", String(toReceive)], ["Incoming", String(incoming.length)], ["Outgoing", String(outgoing.length)], ["All transfers", String(transfers?.length ?? 0)]] : [["Waiting to receive", String(toReceive)], ["Received", String(incoming.length - toReceive)]]} />
 
       {toReceive > 0 && (
         <p role="status" className="mt-4 rounded-lg border border-terracotta/40 bg-surface p-3 text-sm font-medium">
@@ -38,14 +40,14 @@ export default function Transfers() {
         </p>
       )}
 
-      <div role="group" aria-label="Show transfers" className="mt-5 inline-flex gap-1 rounded-lg bg-sand p-1">
+      {manage && <div role="group" aria-label="Show transfers" className="mt-5 inline-flex gap-1 rounded-lg bg-sand p-1">
         {([["incoming", "Incoming", incoming.length], ["outgoing", "Outgoing", outgoing.length], ["all", "All", transfers?.length]] as const).map(([key, label, n]) => (
           <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}
             className={cn("h-10 rounded-md px-4 text-sm font-semibold", tab === key ? "bg-ink text-sand" : "text-ink/70")}>
             {label}{n !== undefined && <span className="ml-1.5 tabular-nums opacity-70">{n}</span>}
           </button>
         ))}
-      </div>
+      </div>}
 
       {rows === undefined ? (
         <p className="mt-8 text-muted">Loading transfers…</p>
