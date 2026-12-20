@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { adoptAccount } from "@/db/repositories/users";
 import { signIn } from "@/features/auth/session";
@@ -88,6 +88,7 @@ export default function Login() {
                 {error && <p role="alert" className="text-sm font-medium text-maple">{error}</p>}
                 <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
               </fieldset></form>
+              <ButtonLink href="/join" variant="secondary" size="lg" className="mt-4 w-full">I&apos;m a salesman: join with my invite code</ButtonLink>
               <p className="mt-6 border-t border-border pt-4 text-sm text-muted">
                 New here? <Link href="/signup" className="font-semibold text-foreground underline underline-offset-2">Create a new account</Link>
               </p>

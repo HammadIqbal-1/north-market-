@@ -22,6 +22,9 @@ const post = <T>(url: string, body: unknown) => send<T>("POST", url, body);
 
 export const registerAdmin = (name: string, email: string, password: string) => post<{ ok: true }>("/api/auth/register", { name, email, password });
 export const verifySignup = (email: string, code: string, password: string) => post<{ user: ServerUser }>("/api/auth/verify", { purpose: "signup", email, code, password });
+export interface JoinResult { user: ServerUser & { jobTitle: string; invitedByName: string; joinedAt: number }; warehouses: { id: string; name: string }[] }
+/** A person an admin invited: the emailed code plus the password they choose. Signs them in. */
+export const joinWithCode = (email: string, code: string, password: string) => post<JoinResult>("/api/auth/join", { email, code, password });
 export const login = (email: string, password: string) => post<{ user: ServerUser } | { otp: true }>("/api/auth/login", { email, password });
 export const verifyLogin = (email: string, code: string) => post<{ user: ServerUser }>("/api/auth/verify", { purpose: "new-device", email, code });
 /** True when the server ended the session. False means it may still be open (offline or an error): the caller must say so. */

@@ -51,7 +51,7 @@ export default function Forgot() {
         {step === "email" ? (
           <>
             <h1 className="mt-8 text-3xl font-extrabold tracking-tight">Reset your password</h1>
-            <p className="mt-1 text-muted">Enter your email. If it has an account, we will send a 6-digit code. New here? This is also how you choose your first password.</p>
+            <p className="mt-1 text-muted">Enter your email. If it has an account, we will send a 6-digit code.</p>
             <form key="email-step" onSubmit={onEmail} noValidate><fieldset disabled={busy} className="mt-6 min-w-0 space-y-4 border-0 p-0">
               <TextField name="email" type="email" label="Email" autoComplete="email" autoCapitalize="none" autoFocus onChange={() => setError("")} />
               {error && <p role="alert" className="text-sm font-medium text-maple">{error}</p>}
