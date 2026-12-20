@@ -53,3 +53,11 @@ Remove both testing switches. Rotate the Atlas password (it was pasted in chat).
 - curl probes to POST routes need `-H 'Content-Type: application/json' -H 'Sec-Fetch-Site: same-origin'` or they get 403.
 - Audit copies live outside the repo in `/home/m-s/audit/` (strip `.env*`, `.git`, `.claude`, `.impeccable` before copying).
 - Full test list and curl probes: `docs/security-tests.md`.
+
+## Update 2026-12-20: server data APIs, sync, audits
+
+- Server is the source of truth; the browser database is a cache plus an outbox. See `docs/superpowers/specs/2026-12-19-server-data-apis-design.md`.
+- Cloudflare audit: 3 runs. Run 3 found only low items, all already in `docs/issues.md` (reset-code lockout, IP spoofing off Vercel, unbounded refused-command storage). Add a TTL on rejected receipts and audit rows, and `TRUSTED_PROXY_HOPS`, before hosting off Vercel.
+- Checked 2026-12-21: full suite (30 files, 161 tests), typecheck, lint and build pass; a real sale and an offline sale worked in the browser. Not done: a salesman-view browser check (needs a salesman with a real mailbox).
+- Before launch: rotate the Atlas password, drop the `northstock_test` privilege from the app user, set `FIRST_OWNER_EMAIL`, `AUTH_SECRET`, `SMTP_*`, delete the `QA Salesman` test user, remove `OPEN_SIGNUP_FOR_TESTING` and `DISABLE_RATE_LIMITS`.
+- Nothing is committed or pushed.
