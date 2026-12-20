@@ -7,7 +7,9 @@ import { BottomNav } from "@/components/navigation/bottom-nav";
 import { Sidebar } from "@/components/navigation/sidebar";
 import { StatusPill } from "@/components/sync/status-pill";
 import { signIn, signOut, useSession, useSignedIn } from "@/features/auth/session";
-import { fetchMe } from "@/lib/api/auth";
+import { useSync } from "@/features/sync/use-sync";
+import { fetchMe, logout } from "@/lib/api/auth";
+import { adoptAccount } from "@/db/repositories/users";
 import { allowed, homeFor } from "@/lib/permissions/nav";
 import { WarehouseSwitcher } from "./warehouse-switcher";
 
@@ -20,9 +22,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   // value is replaced (or cleared) as soon as the server can be reached. Offline, the cached value carries on.
   // Nothing from the app is shown until that check has answered (or failed offline), so a stale cache never flashes the dashboard.
   const [checked, setChecked] = useState(false);
+  useSync(signedIn && checked);
   useEffect(() => {
     if (!signedIn) return;
-    fetchMe().then((u) => (u ? signIn(u) : signOut()), () => undefined).finally(() => setChecked(true));
+    // adoptAccount, not a bare signIn: when the server cookie belongs to someone else (a refused switch on the login screen leaves
+    // it set), their data must not be shown, nor A's unsent outbox pushed under them. A refusal ends that server session too.
+    fetchMe()
+      .then(async (u) => {
+        if (!u) return signOut();
+        try { signIn(await adoptAccount(u)); } catch { await logout(); signOut(); }
+      }, () => undefined)
+      .finally(() => setChecked(true));
   }, [signedIn]);
   // Desktop scrolls this pane, not the page, so a new screen must start at the top itself.
   const pane = useRef<HTMLElement>(null);
@@ -34,8 +44,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const ok = allowed(role, path);
   // Only while signed in: after sign-out the role falls back to the lowest one, and redirecting that "role" home would beat the /login redirect.
   useEffect(() => {
-    if (signedIn && !ok) router.replace(homeFor(role));
-  }, [signedIn, ok, role, router]);
+    if (signedIn && checked && !ok) router.replace(homeFor(role)); // not before the server has confirmed the role, or a reload lands everyone on the salesman's home
+  }, [signedIn, checked, ok, role, router]);
 
   // Signed out: drop the whole frame at once. Otherwise a slow /login (3G) leaves the lowest role's menu, Sales included, on screen.
   if (!signedIn) return <div className="grid min-h-dvh place-items-center"><LogoMark /></div>;
