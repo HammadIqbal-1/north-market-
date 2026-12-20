@@ -23,9 +23,40 @@ const User = new Schema(
     active: { type: Boolean, default: true },
     /** HMACs of device cookies that already passed an OTP. Last 5 kept. */
     trustedDevices: { type: [String], default: [] },
+    /** Where this person came from. Empty for the first owner, who signed themself up. */
+    jobTitle: { type: String, default: "" },
+    invitedBy: String,
+    invitedByName: String,
+    invitedAt: Date,
+    joinedAt: Date,
   },
   { timestamps: true },
 );
+
+/**
+ * A person an admin has invited who has not joined yet. No account exists until they enter the emailed code, so nothing here can sign in.
+ * Only an HMAC of the code is stored. At most one pending invite per email.
+ */
+const Invite = new Schema(
+  {
+    _id: id,
+    email: { type: String, required: true, lowercase: true, trim: true },
+    name: { type: String, required: true },
+    jobTitle: { type: String, default: "" },
+    role: { type: String, enum: ["owner", "warehouse"], required: true },
+    warehouseIds: { type: [String], default: [] },
+    invitedBy: { type: String, required: true },
+    invitedByName: { type: String, required: true },
+    codeHash: { type: String, required: true },
+    attempts: { type: Number, default: 0 },
+    expiresAt: { type: Date, required: true },
+    status: { type: String, enum: ["pending", "accepted", "cancelled"], default: "pending" },
+    acceptedAt: Date,
+    userId: String,
+  },
+  { timestamps: true },
+);
+Invite.index({ email: 1 }, { unique: true, partialFilterExpression: { status: "pending" } });
 
 /** One pending code per purpose and email (_id = "purpose:email"). Only an HMAC of the code is stored. */
 const Otp = new Schema({
@@ -184,6 +215,7 @@ const AuditLog = new Schema({
 const Counter = new Schema({ _id: id, n: { type: Number, default: 0 } }, { versionKey: false });
 
 export const UserModel = make("User", User);
+export const InviteModel = make("Invite", Invite);
 export const OtpModel = make("Otp", Otp);
 export const RateLimitModel = make("RateLimit", RateLimit);
 export const MetaModel = make("Meta", Meta);

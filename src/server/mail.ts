@@ -41,14 +41,14 @@ export async function sendOtpMail(to: string, code: string, purpose: keyof typeo
     });
 }
 
-/** Tells a newly added person where to choose their own password. No code and no password: the link opens Forgot password, where they ask for their own code. */
-export async function sendInviteMail(to: string, name: string, origin: string) {
-  const link = `${origin}/forgot`;
-  const text = `Hi ${name},\n\nYou have been added to The North Stock.\n\nTo choose your password, open ${link}, enter this email address (${to}) and tap "Send me a code". The code arrives in a second email.\n\nIf you were not expecting this, ignore this email.`;
+/** Tells a newly added person their invite code and where to use it. The code is the proof they own this inbox and were invited. */
+export async function sendInviteMail(to: string, name: string, code: string, origin: string) {
+  const link = `${origin}/join`;
+  const text = `Hi ${name},\n\nYou have been added to The North Stock.\n\nYour invite code: ${code}\n\nOpen ${link}, enter this email address (${to}) and the code, then choose your password. The code works for 7 days and gives 5 tries.\n\nIf you were not expecting this, ignore this email.`;
   const { SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS, MAIL_FROM } = process.env;
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
     if (process.env.NODE_ENV === "production") throw new Error("SMTP is not configured");
-    console.log(`[dev mail] invite for ${to}: ${text}`);
+    console.log(`[dev mail] invite for ${to}: ${text}`); // dev only, never in production
     return;
   }
   await nodemailer
