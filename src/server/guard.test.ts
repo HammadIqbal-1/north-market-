@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { guardRequest } from "./guard";
 import { clientIp } from "./ip";
 
@@ -15,10 +15,12 @@ it("writes need a same-site marker and JSON", () => {
   expect(() => guardRequest(new Request("http://app.test/api/x"))).not.toThrow(); // GET is not guarded
 });
 
-it("client ip prefers platform headers, then the last forwarded entry", () => {
+it("client ip prefers platform headers (on Vercel), then the last forwarded entry", () => {
+  vi.stubEnv("VERCEL", "1"); // off Vercel the platform headers are ignored: see ip.test.ts
   const ip = (h: Record<string, string>) => clientIp(new Request("http://x", { headers: h }));
   expect(ip({ "x-vercel-forwarded-for": "1.1.1.1", "x-forwarded-for": "6.6.6.6, 2.2.2.2" })).toBe("1.1.1.1");
   expect(ip({ "x-real-ip": "3.3.3.3", "x-forwarded-for": "6.6.6.6, 2.2.2.2" })).toBe("3.3.3.3");
   expect(ip({ "x-forwarded-for": "6.6.6.6, 2.2.2.2" })).toBe("2.2.2.2"); // the forged first entry is ignored
   expect(ip({})).toBe("unknown");
+  vi.unstubAllEnvs();
 });
