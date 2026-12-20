@@ -157,3 +157,12 @@ Known limits: rejected commands write an audit row and a receipt each (a salesma
 2. Remove the `northstock_test` privilege from the app database user.
 3. Set `FIRST_OWNER_EMAIL`, `AUTH_SECRET`, and the `SMTP_*` values in the production environment.
 4. Confirm Atlas network access and backups are set for production.
+
+
+## Invites (added 2026-12-21)
+
+- `POST /api/auth/join` is the only new public route (listed in `api-locked.test.ts`). It is limited per email+IP (10 per 15 minutes) and counts only wrong codes toward an email-wide ceiling, like login.
+- The code is stored as an HMAC and is never in any response, list or log. A response from `/api/users`, `/api/invites` or `/api/auth/join` must not contain it (`users.test.ts`).
+- Unknown email, expired, cancelled and locked invites all answer the same as a wrong code (`invites.test.ts`), so the join page cannot be used to learn who was invited.
+- Five wrong tries lock an invite. A resend gives a new code and zeroes the tries. A stranger can burn someone's five tries (the admin resends): the same trade-off as reset codes.
+- `/api/invites` and `/api/invites/[id]` are admin-only: no cookie 401, salesman 403.

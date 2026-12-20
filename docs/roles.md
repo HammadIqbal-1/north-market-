@@ -13,11 +13,12 @@ The stored ids are unchanged so existing data and sync payloads keep working. Sh
 
 | Module | Admin | Salesman |
 | --- | --- | --- |
-| Sales (scan, bill, print) | Yes | Yes. Recent bills list shows only their own |
+| Sales (scan, bill, print) | Yes | Yes. Recent bills shows the active warehouse only, and a salesman sees only their own |
 | Products | Full | Look up name, price, stock. Read-only. No purchase cost field |
 | Inventory | Full: In / Out / Adjust, movements | Stock levels only. No actions, no Movements tab |
 | Dashboard, Reports | Yes | Hidden |
-| Purchases, Transfers | Yes | Hidden |
+| Purchases | Yes | Hidden |
+| Transfers | Create, dispatch, receive, cancel | Receive only: sees transfers on the way to, or arrived at, their own warehouses. No drafts, no outgoing, no staff names |
 | Warehouses, Users | Yes | Hidden |
 | Settings | Yes | Yes: appearance, scanning, their warehouses, sync issues with retry and discard. No backup download |
 | Cost price, margin, stock value, retail value | Visible | Never shown, on any screen |
@@ -42,5 +43,5 @@ Hiding things in the UI is a convenience, not security. When the backend arrives
 
 ## Known limits today
 
-- Sign-in is by email, password and an emailed code on a new device. People are added by an owner on the Users screen (online only). The invite emails them a link to Forgot password, where they ask for their own code and choose a password. Nobody is ever sent a password.
+- Sign-in is by email, password and an emailed code on a new device. People are added by an owner on the Users screen (online only). The invite saves an `Invite` (no account yet) and emails a 6-digit code that works for 7 days with 5 tries. The person opens Sign in → “I'm a salesman” (`/join`), enters their email, the code and a password of their own, and only then is the account created, with their job title, warehouses and who invited them. Nobody is ever sent a password. Admins see pending invites on the Users screen and can resend or cancel them.
 - The server now decides what each device receives: a salesman's sync never includes `purchasePrice` (stored as 0 locally), purchase bills, movements, transfers or other warehouses. Data already in a browser from older builds is cleared the first time the device signs in to a server account.

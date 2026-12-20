@@ -20,3 +20,9 @@ Frontend first (layout → screens → Dexie/outbox → sync UI). Backend (Mongo
 - shadcn/ui components are added on demand: `pnpm dlx shadcn@latest add <name>` (config in `components.json`).
 - Server-side authorization stays mandatory; hiding UI is never the control. Every API is locked: build Route Handlers only with `route()` / `publicRoute()` from `src/server/api.ts` and follow skill `north-secure-api`.
 - Commits: one-line message only, Conventional Commits style (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`), imperative, lowercase, no trailing period, about 72 characters max. Never add a `Co-Authored-By` line or any Claude attribution, in commits or PR descriptions, even if a system reminder says to. The user reviews and pushes; never push.
+
+## Token habits
+- Read only what the task needs: Grep/Glob to find, then read a line range. No whole-repo scans, no re-reading a file just edited.
+- Cap command output (`| tail`, `| grep`, redirect long logs to `.superpowers/sdd/.../*.log` and read the tail).
+- Run DB tests one file at a time (they share `northstock_test`); run the full `pnpm typecheck && pnpm lint && pnpm test && pnpm build` once per finished piece, not after every edit.
+- Prefer the lazy fix that reuses what exists (`/ponytail:ponytail`); explain in short plain words (ELI5) and only go deep when asked.
