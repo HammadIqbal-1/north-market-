@@ -1,58 +1,46 @@
 import { db } from "@/db/local-db";
-import type { AppUser } from "@/types/inventory";
-import type { UserInput } from "@/lib/validation/user";
-import { enqueue } from "./outbox";
+import type { AppUser, Role } from "@/types/inventory";
+import { inviteUserOnServer, patchUserOnServer, type WireUser } from "@/lib/api/admin";
+import { pushOutbox } from "@/features/sync/engine";
+import { ApiError } from "@/lib/api/auth";
 
-/** A rule the owner can fix, e.g. a taken username or removing the last admin. The message is safe to show. */
-export class UserError extends Error {}
+const toLocal = (u: WireUser, createdAt = Date.now()): AppUser =>
+  ({ id: u.id, name: u.name, username: u.email, email: u.email, role: u.role, warehouseIds: u.warehouseIds, active: u.active, createdAt });
 
-const activeOwners = (users: AppUser[], exceptId?: string) => users.filter((u) => u.role === "owner" && u.active && u.id !== exceptId).length;
-
-export const saveUser = (input: UserInput, id?: string): Promise<AppUser> =>
-  db.transaction("rw", db.users, db.warehouses, db.outbox, async () => {
-    const all = await db.users.toArray();
-    const current = id ? all.find((u) => u.id === id) : undefined;
-    if (id && !current) throw new UserError("That account isn't on this device.");
-    if (all.some((u) => u.id !== id && u.username === input.username)) throw new UserError("That username is already taken.");
-    if (input.role === "warehouse") {
-      if (input.warehouseIds.length === 0) throw new UserError("Choose at least one warehouse for this user.");
-      const known = new Set((await db.warehouses.toArray()).map((w) => w.id));
-      if (input.warehouseIds.some((w) => !known.has(w))) throw new UserError("One of the chosen warehouses no longer exists.");
-    }
-    if (current?.role === "owner" && current.active && input.role !== "owner" && activeOwners(all, current.id) === 0) throw new UserError("There must always be an active admin.");
-    const next: AppUser = {
-      id: current?.id ?? crypto.randomUUID(), name: input.name, username: input.username, role: input.role,
-      warehouseIds: input.role === "owner" ? [] : input.warehouseIds, active: current?.active ?? true, createdAt: current?.createdAt ?? Date.now(),
-    };
-    await db.users.put(next);
-    await enqueue("user", next);
-    return next;
-  });
-
-/** Disable or re-enable. Accounts are never deleted: bills and stock changes keep pointing at them. */
-export const setUserActive = (id: string, active: boolean, actingUserId: string): Promise<AppUser> =>
-  db.transaction("rw", db.users, db.outbox, async () => {
-    const all = await db.users.toArray();
-    const u = all.find((x) => x.id === id);
-    if (!u) throw new UserError("That account isn't on this device.");
-    if (!active) {
-      if (id === actingUserId) throw new UserError("You can't disable your own account.");
-      if (u.role === "owner" && activeOwners(all, id) === 0) throw new UserError("There must always be an active admin.");
-    }
-    const next = { ...u, active };
-    await db.users.put(next);
-    await enqueue("user", next);
-    return next;
-  });
-
-const DEMO_IDS = new Set(["owner-1", "owner-2", "user-wh1", "user-wh2"]);
-
-/** Puts an account the server just verified onto this device. Leftover dev sample data from older builds is cleared first, but only while nothing real is here. */
-export async function adoptAccount(me: { id: string; name: string; email: string; role: AppUser["role"]; warehouseIds: string[] }): Promise<AppUser> {
-  if ((await db.users.toArray()).every((u) => DEMO_IDS.has(u.id))) {
-    await db.transaction("rw", db.tables, async () => { for (const t of db.tables) await t.clear(); });
-  }
-  const next: AppUser = { ...me, username: me.email, active: true, createdAt: Date.now() };
+/** Admin invites someone. Needs the server (it checks every rule); the person then sets their own password with Forgot password. */
+export async function inviteUser(input: { name: string; email: string; role: Role; warehouseIds: string[] }): Promise<AppUser> {
+  await pushOutbox(); // a warehouse added a moment ago must be on the server before someone can be assigned to it
+  const { user } = await inviteUserOnServer({ id: crypto.randomUUID(), ...input });
+  const next = toLocal(user);
   await db.users.put(next);
   return next;
+}
+
+/** Rename, change role or warehouses, or switch an account off and on. The server refuses anything unsafe (last admin, yourself). */
+export async function editUser(id: string, patch: { name?: string; role?: Role; warehouseIds?: string[]; active?: boolean }): Promise<AppUser> {
+  if (patch.warehouseIds) await pushOutbox();
+  const { user } = await patchUserOnServer(id, patch);
+  const next = toLocal(user, (await db.users.get(id))?.createdAt);
+  await db.users.put(next);
+  return next;
+}
+
+/**
+ * Puts an account the server just verified onto this device and binds the device to that person.
+ * The first time (or when someone else takes over a device with nothing left to send) every local table is cleared, so dummy
+ * data from old builds and another person's records never carry over. A device that still holds unsent changes from someone
+ * else refuses, rather than lose or leak them: they sign back in as that person to send them first.
+ */
+export async function adoptAccount(me: { id: string; name: string; email: string; role: AppUser["role"]; warehouseIds: string[] }): Promise<AppUser> {
+  const next: AppUser = { ...me, username: me.email, active: true, createdAt: Date.now() };
+  return db.transaction("rw", db.tables, async () => {
+    const bound = (await db.meta.get("boundUser"))?.value as string | undefined;
+    if (bound !== me.id) {
+      if (bound && (await db.outbox.count()) > 0) throw new ApiError("This device still has unsent changes from another account. Sign back in with that account so they can be sent first.");
+      for (const t of db.tables) await t.clear();
+      await db.meta.put({ key: "boundUser", value: me.id });
+    }
+    await db.users.put(next);
+    return next;
+  });
 }

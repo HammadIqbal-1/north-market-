@@ -26,9 +26,9 @@ const load = async (id: string) => {
 
 async function dispatchIn(t: Transfer, userId: string) {
   if (t.status !== "draft") throw new TransferStateError(`Already ${t.status} — it can't be dispatched.`);
-  for (const l of t.lines) {
+  for (const [i, l] of t.lines.entries()) {
     try {
-      await applyMovement({ productId: l.productId, warehouseId: t.sourceId, type: "transfer_dispatch", quantityDelta: -l.quantity, reference: t.number, userId }, false);
+      await applyMovement({ productId: l.productId, warehouseId: t.sourceId, type: "transfer_dispatch", quantityDelta: -l.quantity, reference: t.number, userId, transactionId: `${t.id}:d:${i}` }, false);
     } catch (e) {
       throw e instanceof InsufficientStockError ? new InsufficientStockError(e.available, l.name) : e;
     }
@@ -79,8 +79,8 @@ export const receiveTransfer = (id: string, userId: string) =>
   db.transaction("rw", tables, async () => {
     const t = await load(id);
     if (t.status !== "dispatched") throw new TransferStateError(t.status === "received" ? "Already received." : `It hasn't been dispatched yet (${t.status}).`);
-    for (const l of t.lines)
-      await applyMovement({ productId: l.productId, warehouseId: t.destinationId, type: "transfer_receipt", quantityDelta: l.quantity, reference: t.number, userId }, false);
+    for (const [i, l] of t.lines.entries())
+      await applyMovement({ productId: l.productId, warehouseId: t.destinationId, type: "transfer_receipt", quantityDelta: l.quantity, reference: t.number, userId, transactionId: `${t.id}:r:${i}` }, false);
     const next: Transfer = { ...t, status: "received", receivedBy: userId, receivedAt: Date.now(), sync: "pending" };
     await db.transfers.put(next);
     await queue("receive", next);

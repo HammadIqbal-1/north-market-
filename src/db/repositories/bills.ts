@@ -31,10 +31,11 @@ export async function recordBill({ kind, warehouse, lines, userId }: BillInput):
     const seq = await nextSeq(`seq:${kind}:${warehouse.id}`);
     const billNo = `${kind === "sale" ? "S" : "P"}-${warehouse.code}-${String(seq).padStart(4, "0")}`;
 
-    for (const l of billLines) {
+    const id = crypto.randomUUID();
+    for (const [i, l] of billLines.entries()) {
       try {
         await applyMovement(
-          { productId: l.productId, warehouseId: warehouse.id, type: kind === "sale" ? "stock_out" : "stock_in", quantityDelta: kind === "sale" ? -l.quantity : l.quantity, reference: billNo, userId },
+          { productId: l.productId, warehouseId: warehouse.id, type: kind === "sale" ? "stock_out" : "stock_in", quantityDelta: kind === "sale" ? -l.quantity : l.quantity, reference: billNo, userId, transactionId: `${id}:${i}` },
           false,
         );
       } catch (e) {
@@ -44,7 +45,7 @@ export async function recordBill({ kind, warehouse, lines, userId }: BillInput):
 
     const now = Date.now();
     const bill: Bill = {
-      id: crypto.randomUUID(), kind, billNo, warehouseId: warehouse.id, lines: billLines,
+      id, kind, billNo, warehouseId: warehouse.id, lines: billLines,
       total: round2(billLines.reduce((n, l) => n + l.quantity * l.unitPrice, 0)),
       createdBy: userId, clientCreatedAt: now, sync: "pending",
     };

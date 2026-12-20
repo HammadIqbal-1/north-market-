@@ -17,6 +17,8 @@ export interface MovementInput {
   /** e.g. a bill number; shown in history. */
   reference?: string;
   userId: string;
+  /** Pass the id the server will derive (e.g. `${billId}:0`) when a bill, return or transfer owns this movement; omit for a standalone one. */
+  transactionId?: string;
 }
 
 /**
@@ -32,7 +34,7 @@ export async function applyMovement(input: MovementInput, queue = true): Promise
 
   const now = Date.now();
   const movement: StockMovement = {
-    transactionId: crypto.randomUUID(),
+    transactionId: input.transactionId ?? crypto.randomUUID(),
     productId: input.productId,
     warehouseId: input.warehouseId,
     type: input.type,

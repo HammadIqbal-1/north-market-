@@ -80,13 +80,14 @@ export async function recordReturn({ bill, lines, reason, restock, userId }: Ret
     // ponytail: return numbers are per device+warehouse like bill numbers; the server may renumber.
     const code = bill.billNo.split("-")[1] ?? "WH";
     const returnNo = `R-${code}-${String(await nextSeq(`seq:return:${bill.warehouseId}`)).padStart(4, "0")}`;
+    const id = crypto.randomUUID();
     if (restock)
-      for (const l of returned)
-        await applyMovement({ productId: l.productId, warehouseId: bill.warehouseId, type: "return", quantityDelta: l.quantity, reference: returnNo, userId }, false);
+      for (const [i, l] of returned.entries())
+        await applyMovement({ productId: l.productId, warehouseId: bill.warehouseId, type: "return", quantityDelta: l.quantity, reference: returnNo, userId, transactionId: `${id}:${i}` }, false);
 
     const now = Date.now();
     const ret: SalesReturn = {
-      id: crypto.randomUUID(), returnNo, billId: bill.id, billNo: bill.billNo, warehouseId: bill.warehouseId, lines: returned,
+      id, returnNo, billId: bill.id, billNo: bill.billNo, warehouseId: bill.warehouseId, lines: returned,
       total: round2(returned.reduce((n, l) => n + l.quantity * l.unitPrice, 0)), reason, restock, createdBy: userId, clientCreatedAt: now, sync: "pending",
     };
     await db.returns.add(ret);
