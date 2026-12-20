@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { db } from "@/db/local-db";
 import { listFailed } from "./outbox";
-import { adoptAccount, editUser, inviteUser } from "./users";
+import { adoptAccount, cancelInvite, editUser, inviteUser, listInvites, resendInvite } from "./users";
 
 afterEach(() => vi.unstubAllGlobals());
 beforeEach(async () => {
@@ -10,19 +10,28 @@ beforeEach(async () => {
 });
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
+const wireInvite = (over = {}) => ({ id: "i1", name: "Bo", email: "bo@example.com", jobTitle: "Counter staff", role: "warehouse", warehouseIds: ["w1"], invitedAt: 1, expiresAt: 2, expired: false, ...over });
 const wireUser = (over = {}) => ({ id: "u1", name: "Bo", email: "bo@example.com", role: "warehouse", warehouseIds: ["w1"], active: true, seq: 4, ...over });
 
-it("inviting asks the server, keeps the person it returns, and never queues a local user change", async () => {
-  const fetchMock = vi.fn(async () => json({ user: wireUser() }, 201));
+it("inviting asks the server and returns the pending invite; no person is created on this device and nothing is queued", async () => {
+  const fetchMock = vi.fn(async () => json({ invite: wireInvite() }, 201));
   vi.stubGlobal("fetch", fetchMock);
-  const u = await inviteUser({ name: "Bo", email: "bo@example.com", role: "warehouse", warehouseIds: ["w1"] });
-  expect(u).toMatchObject({ id: "u1", username: "bo@example.com", role: "warehouse", warehouseIds: ["w1"], active: true });
-  expect(await db.users.get("u1")).toBeDefined();
+  const i = await inviteUser({ name: "Bo", email: "bo@example.com", role: "warehouse", warehouseIds: ["w1"], jobTitle: "Counter staff" });
+  expect(i).toMatchObject({ id: "i1", email: "bo@example.com", jobTitle: "Counter staff" });
+  expect(await db.users.count()).toBe(0); // the account appears only when they join and the next pull brings it
   expect(await db.outbox.count()).toBe(0);
   const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
   expect(url).toBe("/api/users");
-  expect(JSON.parse(String(init.body))).toMatchObject({ email: "bo@example.com", role: "warehouse", warehouseIds: ["w1"] });
-  expect(JSON.parse(String(init.body)).id).toMatch(/.+/);
+  expect(JSON.parse(String(init.body))).toEqual({ name: "Bo", email: "bo@example.com", role: "warehouse", warehouseIds: ["w1"], jobTitle: "Counter staff" });
+});
+
+it("listing, resending and cancelling invites call the owner-only invite routes", async () => {
+  const fetchMock = vi.fn(async (_u: string, init?: RequestInit) => json(init?.method === "DELETE" ? { ok: true } : init?.method === "POST" ? { invite: wireInvite() } : { invites: [wireInvite()] }));
+  vi.stubGlobal("fetch", fetchMock);
+  expect((await listInvites())[0].id).toBe("i1");
+  expect((await resendInvite("i1")).id).toBe("i1");
+  await cancelInvite("i1");
+  expect(fetchMock.mock.calls.map((c) => `${(c[1] as RequestInit | undefined)?.method ?? "GET"} ${c[0]}`)).toEqual(["GET /api/invites", "POST /api/invites/i1", "DELETE /api/invites/i1"]);
 });
 
 it("inviting first sends the warehouse changes still waiting, so the server knows the warehouse", async () => {
@@ -30,15 +39,15 @@ it("inviting first sends the warehouse changes still waiting, so the server know
   const order: string[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     order.push(url);
-    return url === "/api/sync/push" ? json({ results: [{ transactionId: "w-t", status: "accepted" }] }) : json({ user: wireUser() }, 201);
+    return url === "/api/sync/push" ? json({ results: [{ transactionId: "w-t", status: "accepted" }] }) : json({ invite: wireInvite() }, 201);
   }));
-  await inviteUser({ name: "Bo", email: "bo@example.com", role: "warehouse", warehouseIds: ["w1"] });
+  await inviteUser({ name: "Bo", email: "bo@example.com", role: "warehouse", warehouseIds: ["w1"], jobTitle: "" });
   expect(order).toEqual(["/api/sync/push", "/api/users"]);
 });
 
 it("offline: inviting says so and creates nothing on this device", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
-  await expect(inviteUser({ name: "Bo", email: "bo@example.com", role: "warehouse", warehouseIds: ["w1"] })).rejects.toThrow(/offline/i);
+  await expect(inviteUser({ name: "Bo", email: "bo@example.com", role: "warehouse", warehouseIds: ["w1"], jobTitle: "" })).rejects.toThrow(/offline/i);
   expect(await db.users.count()).toBe(0);
 });
 

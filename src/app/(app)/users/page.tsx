@@ -3,14 +3,15 @@
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TextField } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { db } from "@/db/local-db";
-import { editUser, inviteUser } from "@/db/repositories/users";
+import { cancelInvite, editUser, inviteUser, listInvites, resendInvite } from "@/db/repositories/users";
+import type { WireInvite } from "@/lib/api/admin";
 import { useSession } from "@/features/auth/session";
 import { ApiError } from "@/lib/api/auth";
 import { formatDateTime } from "@/lib/format";
@@ -19,7 +20,7 @@ import { userSchema } from "@/lib/validation/user";
 import { ROLE_LABEL } from "@/lib/permissions/permissions";
 import type { AppUser, Role } from "@/types/inventory";
 
-type Form = { id?: string; name: string; email: string; role: Role; warehouseIds: string[] } | null;
+type Form = { id?: string; name: string; email: string; role: Role; warehouseIds: string[]; jobTitle: string } | null;
 
 const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
 
@@ -41,6 +42,21 @@ export default function Users() {
   const [off, setOff] = useState<AppUser | null>(null);
   const [offError, setOffError] = useState<string>();
 
+  const [invites, setInvites] = useState<WireInvite[] | null>(null);
+  const [inviteError, setInviteError] = useState("");
+  const [notice, setNotice] = useState("");
+  const loadInvites = useCallback(async () => {
+    try { setInvites(await listInvites()); setInviteError(""); } catch (e) { setInviteError(e instanceof ApiError ? e.message : "Couldn't load pending invites."); }
+  }, []);
+  useEffect(() => { // first load; later reloads come from the buttons
+    let live = true;
+    listInvites().then((r) => live && setInvites(r), (e) => live && setInviteError(e instanceof ApiError ? e.message : "Couldn't load pending invites."));
+    return () => { live = false; };
+  }, []);
+  async function inviteAction(fn: () => Promise<unknown>, done?: string) {
+    try { await fn(); if (done) setNotice(done); await loadInvites(); } catch (e) { setInviteError(e instanceof ApiError ? e.message : "Couldn't do that. Try again."); }
+  }
+
   const close = () => { setForm(null); setErrors({}); };
   const whName = (id: string) => data?.warehouses.find((w) => w.id === id)?.name ?? "Removed warehouse";
 
@@ -53,9 +69,9 @@ export default function Users() {
     }
     setBusy(true);
     try {
-      const { name, email, role, warehouseIds } = parsed.data;
+      const { name, email, role, warehouseIds, jobTitle } = parsed.data;
       if (form.id) await editUser(form.id, { name, role, warehouseIds });
-      else await inviteUser({ name, email, role, warehouseIds });
+      else { await inviteUser({ name, email, role, warehouseIds, jobTitle }); setNotice(`Invite sent to ${email}. They open Sign in → “I’m a salesman” and enter the code from the email.`); void loadInvites(); }
       close();
     } catch (e) {
       setErrors({ form: e instanceof ApiError ? e.message : "Couldn't save. Try again." });
@@ -81,19 +97,46 @@ export default function Users() {
   return (
     <div className="mx-auto max-w-6xl">
       <PageHero title="Users" subtitle="Who can sign in, and which warehouse each person works in."
-        actions={<Button variant="light" onClick={() => setForm({ name: "", email: "", role: "warehouse", warehouseIds: [] })}><Plus aria-hidden className="size-5" />Add user</Button>}
-        stats={data && [["People", String(data.users.length)], ["Owners", String(data.users.filter((u) => u.role === "owner").length)], ["Warehouse staff", String(data.users.filter((u) => u.role === "warehouse").length)], ["Switched off", String(data.users.filter((u) => !u.active).length)]]} />
+        actions={<Button variant="light" onClick={() => setForm({ name: "", email: "", role: "warehouse", warehouseIds: [], jobTitle: "" })}><Plus aria-hidden className="size-5" />Add user</Button>}
+        stats={data && [["People", String(data.users.filter((u) => u.active).length)], ["Owners", String(data.users.filter((u) => u.role === "owner").length)], ["Warehouse staff", String(data.users.filter((u) => u.role === "warehouse").length)], ["Removed", String(data.users.filter((u) => !u.active).length)]]} />
       <p className="mt-4 card p-3 text-sm text-muted">
-        Each person signs in with their own account, even on a shared warehouse computer. After you add someone, they open Sign in → Forgot password with their email to choose their own password. Disabling an account blocks sign-in but keeps their history. Adding and changing people needs an internet connection.
+        Each person signs in with their own account, even on a shared warehouse computer. After you add someone we email them a 6-digit code. They open Sign in → “I’m a salesman”, enter it, and choose their own password. Deleting a person blocks sign-in but keeps their history. Adding and changing people needs an internet connection.
       </p>
+
+      {notice && <p role="status" className="mt-4 rounded-lg border border-border bg-sand/60 p-3 text-sm font-medium">{notice}</p>}
+      {inviteError && <p role="alert" className="mt-4 text-sm font-medium text-maple">{inviteError}</p>}
+      {invites && invites.length > 0 && (
+        <section aria-labelledby="pending" className="mt-5">
+          <h2 id="pending" className="pb-2 text-lg font-bold">Waiting to join <span className="text-sm font-normal text-muted">{invites.length}</span></h2>
+          <ul className="divide-y divide-border overflow-hidden card">
+            {invites.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+                <div className="min-w-0 flex-1 basis-56">
+                  <p className="flex flex-wrap items-center gap-2 font-semibold">{i.name}<span className="rounded-full bg-sand px-2 py-0.5 text-xs font-semibold">{ROLE_LABEL[i.role]}</span>{i.expired && <span className="rounded-full bg-maple/15 px-2 py-0.5 text-xs font-semibold text-maple">Expired</span>}</p>
+                  <p className="text-sm text-muted">{i.jobTitle ? `${i.jobTitle} · ` : ""}{i.email} · {i.role === "owner" ? "All warehouses" : i.warehouseIds.map(whName).join(", ")}</p>
+                  <p className="text-sm text-muted">Invited {formatDateTime(i.invitedAt)} · {i.expired ? "code expired" : `code works until ${formatDateTime(i.expiresAt)}`}</p>
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => void inviteAction(() => resendInvite(i.id), `A new code was sent to ${i.email}.`)}>Resend</Button>
+                  <Button size="sm" variant="secondary" onClick={() => void inviteAction(() => cancelInvite(i.id), `Invite for ${i.email} cancelled.`)}>Cancel</Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {data === undefined ? (
         <p className="mt-8 text-muted">Loading users…</p>
       ) : data.users.length === 0 ? (
         <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted">No accounts on this device yet.</p>
       ) : (
-        <ul className="mt-5 divide-y divide-border overflow-hidden card">
-          {data.users.map((u) => {
+        <>
+        {([["", data.users.filter((u) => u.active)], ["Removed", data.users.filter((u) => !u.active)]] as const).map(([title, list]) => list.length > 0 && (
+        <section key={title || "people"} aria-label={title || "People"} className="mt-5">
+          {title && <h2 className="pb-2 text-lg font-bold">{title} <span className="text-sm font-normal text-muted">{list.length} · can&apos;t sign in, history kept</span></h2>}
+        <ul className="divide-y divide-border overflow-hidden card">
+          {list.map((u) => {
             const a = data.activity.get(u.id);
             return (
               <li key={u.id} className={cn("flex flex-wrap items-center gap-x-4 gap-y-3 p-4", !u.active && "opacity-70")}>
@@ -102,26 +145,29 @@ export default function Users() {
                   <p className="flex flex-wrap items-center gap-2 font-semibold">
                     {u.name}{u.id === me.id && <span className="text-sm font-normal text-muted">(you)</span>}
                     <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", u.role === "owner" ? "bg-ink text-sand" : "bg-sand text-ink")}>{ROLE_LABEL[u.role]}</span>
-                    {!u.active && <span className="rounded-full bg-ink/10 px-2 py-0.5 text-xs font-semibold text-muted">Disabled</span>}
                   </p>
-                  <p className="text-sm text-muted">{u.email ?? u.username} · {u.role === "owner" ? "All warehouses" : u.warehouseIds.map(whName).join(", ")}</p>
+                  <p className="text-sm text-muted">{u.jobTitle ? `${u.jobTitle} · ` : ""}{u.email ?? u.username} · {u.role === "owner" ? "All warehouses" : u.warehouseIds.map(whName).join(", ")}</p>
+                  {u.invitedByName && <p className="text-sm text-muted">Invited by {u.invitedByName}{u.joinedAt ? ` · joined ${formatDateTime(u.joinedAt)}` : ""}</p>}
                   <p className="mt-0.5 text-sm text-muted">{a ? `${a.bills} ${a.bills === 1 ? "bill" : "bills"} · ${a.changes} stock ${a.changes === 1 ? "change" : "changes"}${a.last ? ` · last ${formatDateTime(a.last)}` : ""}` : "No activity on this device yet"}</p>
                 </div>
                 <div className="flex gap-2 [&>button]:w-20">
-                  <Button size="sm" variant="secondary" onClick={() => setForm({ id: u.id, name: u.name, email: u.email ?? u.username, role: u.role, warehouseIds: u.warehouseIds })}>Edit</Button>
+                  {u.active && <Button size="sm" variant="secondary" onClick={() => setForm({ id: u.id, name: u.name, email: u.email ?? u.username, role: u.role, warehouseIds: u.warehouseIds, jobTitle: u.jobTitle ?? "" })}>Edit</Button>}
                   {u.active
-                    ? <Button size="sm" variant="secondary" disabled={u.id === me.id} title={u.id === me.id ? "You can't disable your own account" : undefined} onClick={() => { setOffError(undefined); setOff(u); }}>Disable</Button>
-                    : <Button size="sm" variant="secondary" onClick={() => void editUser(u.id, { active: true }).catch(() => undefined)}>Enable</Button>}
+                    ? <Button size="sm" variant="secondary" disabled={u.id === me.id} title={u.id === me.id ? "You can't delete your own account" : undefined} onClick={() => { setOffError(undefined); setOff(u); }}>Delete</Button>
+                    : <Button size="sm" variant="secondary" onClick={() => void editUser(u.id, { active: true }).catch(() => undefined)}>Restore</Button>}
                 </div>
               </li>
             );
           })}
         </ul>
+        </section>))}
+        </>
       )}
 
       <ConfirmDialog open={form !== null} title={form?.id ? "Edit user" : "Add user"} confirmLabel={form?.id ? "Save" : "Add user"} busy={busy} error={errors.form} onConfirm={() => void submit()} onClose={close}>
         <div className="space-y-3">
           <TextField label="Full name" name="name" value={form?.name ?? ""} error={errors.name} onChange={(e) => setForm((f) => f && { ...f, name: e.target.value })} />
+          {!form?.id && <TextField label="Job title (optional)" name="jobTitle" value={form?.jobTitle ?? ""} hint="For example: Counter staff." onChange={(e) => setForm((f) => f && { ...f, jobTitle: e.target.value })} />}
           <TextField label="Email" name="email" type="email" value={form?.email ?? ""} error={errors.email} autoCapitalize="none" disabled={!!form?.id} hint={form?.id ? "The email can't be changed." : "They sign in with this."} onChange={(e) => setForm((f) => f && { ...f, email: e.target.value })} />
           <div>
             <p className="text-sm font-medium">Role</p>
@@ -145,8 +191,8 @@ export default function Users() {
         </div>
       </ConfirmDialog>
 
-      <ConfirmDialog open={off !== null} title={`Disable ${off?.name ?? "this account"}?`} tone="danger" confirmLabel="Disable account" busy={busy} error={offError} onConfirm={() => void disable()} onClose={() => { setOff(null); setOffError(undefined); }}>
-        They won&apos;t be able to sign in. Their bills and stock changes stay in the history, and you can enable them again later.
+      <ConfirmDialog open={off !== null} title={`Delete ${off?.name ?? "this account"}?`} tone="danger" confirmLabel="Delete" busy={busy} error={offError} onConfirm={() => void disable()} onClose={() => { setOff(null); setOffError(undefined); }}>
+        They are moved to Removed and can&apos;t sign in any more. Their bills and stock changes stay in the history, and you can restore them any time.
       </ConfirmDialog>
     </div>
   );

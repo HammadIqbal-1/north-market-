@@ -103,19 +103,19 @@ function Warehouses({ list }: { list: string[] }) {
 
 function Team({ warehouses }: { warehouses: { id: string; name: string }[] }) {
   const [error, setError] = useState("");
-  const team = useLiveQuery(() => db.users.filter((u) => u.role === "warehouse").toArray(), []);
+  const [sent, setSent] = useState<string[]>([]); // invites sent in this setup; people appear in Users once they join
   async function add(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
-    const p = userSchema.safeParse({ name: f.get("name"), email: f.get("email"), role: "warehouse", warehouseIds: [f.get("warehouse")].filter(Boolean) });
+    const p = userSchema.safeParse({ name: f.get("name"), email: f.get("email"), role: "warehouse", warehouseIds: [f.get("warehouse")].filter(Boolean), jobTitle: "" });
     if (!p.success) return setError(p.error.issues[0].message);
-    try { await inviteUser(p.data); form.reset(); setError(""); }
+    try { await inviteUser(p.data); setSent((x) => [...x, `${p.data.name} (${p.data.email}), invited`]); form.reset(); setError(""); }
     catch (err) { setError(err instanceof ApiError ? err.message : "Could not add this person. Try again."); }
   }
   return (
     <Step title="Add your team" text="Each salesman gets their own account and sells from one warehouse. They never see cost prices.">
-      <Added items={(team ?? []).map((u) => `${u.name} (${u.email ?? u.username})`)} />
+      <Added items={sent} />
       <form onSubmit={add} className="grid gap-3 sm:grid-cols-2" noValidate>
         <TextField name="name" label="Name" autoComplete="off" />
         <TextField name="email" label="Email" type="email" autoCapitalize="none" autoComplete="off" />
