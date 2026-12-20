@@ -40,3 +40,18 @@ export async function sendOtpMail(to: string, code: string, purpose: keyof typeo
       html: html(code, purpose),
     });
 }
+
+/** Tells a newly added person where to choose their own password. No code and no password: the link opens Forgot password, where they ask for their own code. */
+export async function sendInviteMail(to: string, name: string, origin: string) {
+  const link = `${origin}/forgot`;
+  const text = `Hi ${name},\n\nYou have been added to The North Stock.\n\nTo choose your password, open ${link}, enter this email address (${to}) and tap "Send me a code". The code arrives in a second email.\n\nIf you were not expecting this, ignore this email.`;
+  const { SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS, MAIL_FROM } = process.env;
+  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
+    if (process.env.NODE_ENV === "production") throw new Error("SMTP is not configured");
+    console.log(`[dev mail] invite for ${to}: ${text}`);
+    return;
+  }
+  await nodemailer
+    .createTransport({ host: SMTP_HOST, port: Number(SMTP_PORT ?? 587), secure: SMTP_SECURE === "true", auth: { user: SMTP_USER, pass: SMTP_PASS } })
+    .sendMail({ from: `The North Stock <${MAIL_FROM ?? SMTP_USER}>`, to, subject: "You have been added to The North Stock", text });
+}

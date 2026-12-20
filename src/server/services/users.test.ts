@@ -4,6 +4,9 @@ import { ctx, makeUser, req, resetDb, signInAs } from "../test-session";
 
 try { process.loadEnvFile(".env.local"); } catch { /* CI without secrets: tests below skip */ }
 vi.mock("next/headers", async () => (await import("../test-session")).headersMock);
+const mailed: string[] = [];
+vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: (fn: () => Promise<void>) => void fn() })); // no request scope in tests: run at once
+vi.mock("@/server/mail", () => ({ sendInviteMail: async (to: string) => void mailed.push(to) }));
 vi.mock("@/server/mongo", async () => (await import("../test-session")).mongoMock);
 
 const run = process.env.MONGODB_URI ? test : test.skip;
@@ -27,6 +30,7 @@ afterAll(async () => {
   await mongoose.disconnect();
 });
 beforeEach(async () => {
+  mailed.length = 0;
   if (!process.env.MONGODB_URI) return;
   await resetDb();
   owner = await makeUser("owner");
@@ -53,6 +57,10 @@ run("invite creates a user and nothing secret ever leaves the server", async () 
   const all = JSON.stringify([await res.clone().json(), list]);
   expect(all).not.toMatch(/passwordHash|trustedDevices/);
   expect(list.users.find((u: { id: string }) => u.id === body.id)).toMatchObject({ role: "warehouse", warehouseIds: ["w-1"], active: true });
+  expect(mailed).toEqual([body.email]); // the new person is told where to choose a password
+  const before = mailed.length;
+  expect((await (await U()).POST(req("POST", "/api/users", { ...body, id: crypto.randomUUID() }))).status).toBe(409); // same email again
+  expect(mailed.length).toBe(before); // a refused invite sends nothing
 });
 
 run("invite validation: unknown warehouse, warehouse role with none, duplicate email, extra keys", async () => {
