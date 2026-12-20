@@ -35,13 +35,8 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     ],
   },
   { label: "Insight", items: [{ href: "/reports", label: "Reports", icon: ChartColumn, roles: admin }] },
-  {
-    label: "Admin",
-    items: [
-      { href: "/users", label: "Users", icon: Users, roles: admin },
-      { href: "/settings", label: "Settings", icon: Settings, roles: admin },
-    ],
-  },
+  { label: "Admin", items: [{ href: "/users", label: "Users", icon: Users, roles: admin }] },
+  { label: "Account", items: [{ href: "/settings", label: "Settings", icon: Settings, roles: all }] },
 ];
 
 export const navFor = (role: Role) =>

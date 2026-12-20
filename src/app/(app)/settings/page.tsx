@@ -10,7 +10,7 @@ import { db } from "@/db/local-db";
 import { listFailed } from "@/db/repositories/outbox";
 import { discardFailed, retryFailed, syncNow } from "@/features/sync/engine";
 import { ROLE_LABEL } from "@/lib/permissions/permissions";
-import { useSession } from "@/features/auth/session";
+import { useCan, useSession } from "@/features/auth/session";
 import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
 import { usePref, type Prefs } from "@/features/settings/prefs";
 import { useDarkMode } from "@/features/settings/theme";
@@ -65,6 +65,7 @@ async function downloadBackup() {
 
 export default function Settings() {
   const { name, role } = useSession();
+  const canBackup = useCan("bills"); // a backup holds every user's bills
   const [dark, setDark] = useDarkMode();
   const [sound, setSound] = usePref("scanSound");
   const { warehouses, active, select } = useActiveWarehouse();
@@ -157,9 +158,11 @@ export default function Settings() {
                 <span className="h-2 w-28 overflow-hidden rounded-full bg-sand"><span className="block h-full rounded-full bg-ink" style={{ width: `${Math.max(2, (storage.used / storage.quota) * 100)}%` }} /></span>
               </Row>
             )}
-            <Row label="Download a backup" hint="One file with products, stock, bills, transfers and accounts from this device. Photos aren't included.">
-              <Button variant="secondary" onClick={() => void downloadBackup()}><Download aria-hidden className="size-4" />Download</Button>
-            </Row>
+            {canBackup && (
+              <Row label="Download a backup" hint="One file with products, stock, bills, transfers and accounts from this device. Photos aren't included.">
+                <Button variant="secondary" onClick={() => void downloadBackup()}><Download aria-hidden className="size-4" />Download</Button>
+              </Row>
+            )}
           </Section>
 
           <Section id="about" title="App and account">

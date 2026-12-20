@@ -18,7 +18,8 @@ The stored ids are unchanged so existing data and sync payloads keep working. Sh
 | Inventory | Full: In / Out / Adjust, movements | Stock levels only. No actions, no Movements tab |
 | Dashboard, Reports | Yes | Hidden |
 | Purchases, Transfers | Yes | Hidden |
-| Warehouses, Users, Settings | Yes | Hidden |
+| Warehouses, Users | Yes | Hidden |
+| Settings | Yes | Yes: appearance, scanning, their warehouses, sync issues with retry and discard. No backup download |
 | Cost price, margin, stock value, retail value | Visible | Never shown, on any screen |
 
 Open question from the design review: who receives deliveries and moves stock between warehouses? For now only Admins. If daily work needs it, add a third role (Stock keeper) rather than loosening Salesman.
@@ -41,5 +42,5 @@ Hiding things in the UI is a convenience, not security. When the backend arrives
 
 ## Known limits today
 
-- Sign-in is by email, password and an emailed code on a new device. People are added by an owner on the Users screen (online only) and set their own password with Forgot password.
+- Sign-in is by email, password and an emailed code on a new device. People are added by an owner on the Users screen (online only). The invite emails them a link to Forgot password, where they ask for their own code and choose a password. Nobody is ever sent a password.
 - The server now decides what each device receives: a salesman's sync never includes `purchasePrice` (stored as 0 locally), purchase bills, movements, transfers or other warehouses. Data already in a browser from older builds is cleared the first time the device signs in to a server account.
