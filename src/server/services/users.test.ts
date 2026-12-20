@@ -4,20 +4,23 @@ import { ctx, makeUser, req, resetDb, signInAs } from "../test-session";
 
 try { process.loadEnvFile(".env.local"); } catch { /* CI without secrets: tests below skip */ }
 vi.mock("next/headers", async () => (await import("../test-session")).headersMock);
-const mailed: string[] = [];
+const mailed: { to: string; code: string }[] = [];
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: (fn: () => Promise<void>) => void fn() })); // no request scope in tests: run at once
-vi.mock("@/server/mail", () => ({ sendInviteMail: async (to: string) => void mailed.push(to) }));
+vi.mock("@/server/mail", () => ({ sendInviteMail: async (to: string, _name: string, code: string) => void mailed.push({ to, code }) }));
 vi.mock("@/server/mongo", async () => (await import("../test-session")).mongoMock);
 
 const run = process.env.MONGODB_URI ? test : test.skip;
 const U = () => import("@/app/api/users/route");
+const INV = () => import("@/app/api/invites/route");
+const INVID = () => import("@/app/api/invites/[id]/route");
+const JOIN = () => import("@/app/api/auth/join/route");
 const UID = () => import("@/app/api/users/[id]/route");
 const S = () => import("./users");
 const sessions = async (userId: string) => (await import("../models")).SessionModel.countDocuments({ userId });
 const me = (id: string, role: "owner" | "warehouse") => ({ id, name: id, email: `${id}@example.com`, role, warehouseIds: [] as string[] });
 
 let owner = "", owner2 = "", clerk = "";
-const invite = (extra = {}) => ({ id: crypto.randomUUID(), name: "New Person", email: `new-${crypto.randomUUID()}@example.com`, role: "warehouse", warehouseIds: ["w-1"], ...extra });
+const invite = (extra = {}) => ({ name: "New Person", email: `new-${crypto.randomUUID()}@example.com`, role: "warehouse", warehouseIds: ["w-1"], jobTitle: "Counter staff", ...extra });
 
 beforeAll(async () => {
   if (!process.env.MONGODB_URI) return;
@@ -49,18 +52,52 @@ run("no cookie is 401 and a salesman is 403 on every users route", async () => {
   expect((await (await UID()).PATCH(req("PATCH", `/api/users/${owner}`, { role: "warehouse", warehouseIds: ["w-1"] }), ctx({ id: owner }))).status).toBe(403);
 });
 
-run("invite creates a user and nothing secret ever leaves the server", async () => {
+run("an invite is saved and its code is emailed once, never returned, and nothing secret leaves the server", async () => {
   const body = invite();
   const res = await (await U()).POST(req("POST", "/api/users", body));
   expect(res.status).toBe(201);
-  const list = await (await (await U()).GET(req("GET", "/api/users"))).json();
-  const all = JSON.stringify([await res.clone().json(), list]);
-  expect(all).not.toMatch(/passwordHash|trustedDevices/);
-  expect(list.users.find((u: { id: string }) => u.id === body.id)).toMatchObject({ role: "warehouse", warehouseIds: ["w-1"], active: true });
-  expect(mailed).toEqual([body.email]); // the new person is told where to choose a password
-  const before = mailed.length;
-  expect((await (await U()).POST(req("POST", "/api/users", { ...body, id: crypto.randomUUID() }))).status).toBe(409); // same email again
-  expect(mailed.length).toBe(before); // a refused invite sends nothing
+  const created = await res.json();
+  expect(mailed).toHaveLength(1);
+  expect(mailed[0]).toMatchObject({ to: body.email, code: expect.stringMatching(/^\d{6}$/) });
+  const pending = await (await (await INV()).GET(req("GET", "/api/invites"))).json();
+  const all = JSON.stringify([created, pending, await (await (await U()).GET(req("GET", "/api/users"))).json()]);
+  expect(all).not.toContain(mailed[0].code); // the code only ever goes to the inbox
+  expect(all).not.toMatch(/passwordHash|trustedDevices|codeHash/);
+  expect(pending.invites.find((i: { email: string }) => i.email === body.email)).toMatchObject({ jobTitle: "Counter staff", warehouseIds: ["w-1"] });
+  expect((await (await U()).POST(req("POST", "/api/users", body))).status).toBe(409); // same email again
+  expect(mailed).toHaveLength(1); // a refused invite sends nothing
+});
+
+run("joining through /api/auth/join signs the person in, and a wrong code is refused", async () => {
+  const body = invite();
+  await (await U()).POST(req("POST", "/api/users", body));
+  const join = async (code: string) => (await JOIN()).POST(req("POST", "/api/auth/join", { email: body.email, code, password: "a-long-password" }));
+  const wrong = mailed[0].code === "000000" ? "111111" : "000000";
+  expect((await join(wrong)).status).toBe(400);
+  const ok = await join(mailed[0].code);
+  expect(ok.status).toBe(200);
+  const out = await ok.json();
+  expect(out.user).toMatchObject({ name: "New Person", role: "warehouse", jobTitle: "Counter staff", invitedBy: owner });
+  expect(out.warehouses).toEqual([{ id: "w-1", name: "Main" }]);
+  expect(JSON.stringify(out)).not.toMatch(/passwordHash|codeHash/);
+  expect((await join(mailed[0].code)).status).toBe(400); // used up
+});
+
+run("only an admin can list, resend or cancel invites, and resend and cancel work", async () => {
+  const body = invite();
+  await (await U()).POST(req("POST", "/api/users", body));
+  const id = (await (await (await INV()).GET(req("GET", "/api/invites"))).json()).invites[0].id;
+  await signInAs(clerk);
+  expect((await (await INV()).GET(req("GET", "/api/invites"))).status).toBe(403);
+  expect((await (await INVID()).POST(req("POST", `/api/invites/${id}`), ctx({ id }))).status).toBe(403);
+  expect((await (await INVID()).DELETE(req("DELETE", `/api/invites/${id}`), ctx({ id }))).status).toBe(403);
+  await signInAs(null);
+  expect((await (await INV()).GET(req("GET", "/api/invites"))).status).toBe(401);
+  await signInAs(owner);
+  expect((await (await INVID()).POST(req("POST", `/api/invites/${id}`), ctx({ id }))).status).toBe(200);
+  expect(mailed).toHaveLength(2); // a resend sends the new code
+  expect((await (await INVID()).DELETE(req("DELETE", `/api/invites/${id}`), ctx({ id }))).status).toBe(200);
+  expect((await (await INVID()).DELETE(req("DELETE", `/api/invites/${id}`), ctx({ id }))).status).toBe(404);
 });
 
 run("invite validation: unknown warehouse, warehouse role with none, duplicate email, extra keys", async () => {
@@ -69,6 +106,7 @@ run("invite validation: unknown warehouse, warehouse role with none, duplicate e
   const dup = invite();
   expect((await (await U()).POST(req("POST", "/api/users", dup))).status).toBe(201);
   expect((await (await U()).POST(req("POST", "/api/users", invite({ email: dup.email })))).status).toBe(409);
+  expect((await (await U()).POST(req("POST", "/api/users", invite({ email: `${owner}@example.com` })))).status).toBe(409); // already has an account
   expect((await (await U()).POST(req("POST", "/api/users", { ...invite(), passwordHash: "x" }))).status).toBe(400);
   expect((await (await U()).POST(req("POST", "/api/users", { ...invite(), email: { $ne: null } }))).status).toBe(400);
 });

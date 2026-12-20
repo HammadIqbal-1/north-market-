@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 
 // Every API must be built with route() (locked) or publicRoute() (open). Adding a public API means editing this list on purpose.
-const PUBLIC = ["auth/login", "auth/logout", "auth/register", "auth/reset", "auth/reset/confirm", "auth/verify"];
+const PUBLIC = ["auth/join", "auth/login", "auth/logout", "auth/register", "auth/reset", "auth/reset/confirm", "auth/verify"];
 const EXEMPT = ["health"]; // plain reachability probe: no data, no database
 
 const files = (dir: string): string[] =>

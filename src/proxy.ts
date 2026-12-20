@@ -9,7 +9,7 @@ const HEADER = "Content-Security-Policy-Report-Only";
 
 // Pages anyone may open. Everything else needs the session cookie to exist, so a signed-out visitor never gets app HTML at all.
 // This only checks the cookie is present; the server still validates it on every API call and AppShell checks /api/auth/me.
-const OPEN = ["/login", "/signup", "/forgot", "/offline", "/manifest.webmanifest", "/icon.png"];
+const OPEN = ["/login", "/signup", "/forgot", "/join", "/offline", "/manifest.webmanifest", "/icon.png"];
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
