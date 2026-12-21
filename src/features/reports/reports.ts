@@ -62,7 +62,7 @@ export function salesAndPurchases(bills: Bill[], opts: { days: number; warehouse
   const daily = Array.from({ length: opts.days }, (_, i) => ({ day: first + i * DAY, sales: 0, purchases: 0, salesUnits: 0, purchaseUnits: 0 }));
   const sales: Totals = { bills: 0, units: 0, total: 0 };
   const purchases: Totals = { bills: 0, units: 0, total: 0 };
-  const top = new Map<string, { name: string; sku: string; units: number; revenue: number }>();
+  const top = new Map<string, { id: string; name: string; sku: string; units: number; revenue: number }>();
 
   for (const b of bills) {
     if (b.clientCreatedAt < first || (opts.warehouseId && b.warehouseId !== opts.warehouseId)) continue;
@@ -74,7 +74,7 @@ export function salesAndPurchases(bills: Bill[], opts: { days: number; warehouse
     if (b.kind === "sale") {
       day.sales += b.total; day.salesUnits += units;
       for (const l of b.lines) {
-        const x = top.get(l.productId) ?? { name: l.name, sku: l.sku, units: 0, revenue: 0 };
+        const x = top.get(l.productId) ?? { id: l.productId, name: l.name, sku: l.sku, units: 0, revenue: 0 };
         top.set(l.productId, { ...x, units: x.units + l.quantity, revenue: x.revenue + l.quantity * l.unitPrice });
       }
     } else {

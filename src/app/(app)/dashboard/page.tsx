@@ -7,6 +7,7 @@ import { ArrowLeftRight, ChartPie, PackageX, TrendingDown, TrendingUp, TriangleA
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { BusinessPulse } from "@/components/dashboard/business-pulse";
 import { RecentMovements } from "@/components/inventory/recent-movements";
 import { SetupChecklist } from "@/components/onboarding/setup-checklist";
 import { ProductThumb } from "@/components/products/product-thumb";
@@ -107,6 +108,8 @@ export default function Dashboard() {
       </header>
 
       <SetupChecklist />
+
+      <BusinessPulse days={days} />
 
       <div className="mt-5 grid gap-5 lg:grid-cols-12">
         <section aria-label="Stock value" className="dash-hero p-6 md:p-8 lg:col-span-8">

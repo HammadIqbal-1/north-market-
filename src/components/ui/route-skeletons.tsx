@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { FormSkeleton, HeroSkeleton, ListSkeleton, MovementRowsSkeleton, PillsSkeleton, SearchSkeleton, Skeleton, TableSkeleton, TilesSkeleton, TransferRowsSkeleton, UserRowsSkeleton, WarehouseCardsSkeleton } from "@/components/ui/skeleton";
+import { FormSkeleton, HeroSkeleton, ListSkeleton, MovementRowsSkeleton, PillsSkeleton, SearchSkeleton, Skeleton, TilesSkeleton, TransferRowsSkeleton, UserRowsSkeleton, WarehouseCardsSkeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 // One placeholder per screen, built from that screen's real frame: same widths, hero, toolbar and row shapes.
@@ -10,6 +10,15 @@ const Frame = ({ wide = "max-w-6xl", children }: { wide?: string; children: Reac
 export const DashboardSkeleton = () => (
   <div role="status" aria-label="Loading" className="mx-auto max-w-6xl">
     <div className="flex flex-wrap items-center justify-between gap-3"><Skeleton className="h-8 w-44" /><Skeleton className="h-11 w-60 rounded-full" /></div>
+    <div className="mt-5 space-y-5">
+      <div className="space-y-2"><Skeleton className="h-7 w-64" /><Skeleton className="h-5 w-80 max-w-full" /></div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 rounded-3xl" />)}</div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}</div>
+      <div className="grid gap-5 lg:grid-cols-12">
+        <Skeleton className="h-80 rounded-3xl lg:col-span-7" />
+        <div className="grid gap-5 lg:col-span-5"><Skeleton className="h-48 rounded-3xl" /><Skeleton className="h-48 rounded-3xl" /></div>
+      </div>
+    </div>
     <div className="mt-5 grid gap-5 lg:grid-cols-12">
       <Skeleton className="h-80 rounded-[2rem] lg:col-span-8" />
       <Skeleton className="h-80 rounded-3xl lg:col-span-4" />
@@ -79,10 +88,11 @@ export const ReturnsSkeleton = () => (
 
 export const ReportsSkeleton = () => (
   <Frame>
-    <HeroSkeleton title="Reports" subtitle="Figures come from this device and update as you work." actions={1} stats={["Sales", "Purchases", "Refunded"]} />
-    <PillsSkeleton n={4} className="mt-5" />
-    <Skeleton className="mt-4 h-11 w-48" />
-    <TilesSkeleton /><TableSkeleton cols={5} />
+    <HeroSkeleton title="Reports" subtitle="Figures come from this device and update as you work." actions={1} />
+    <div className="mt-5 flex gap-2 overflow-hidden">{[0, 1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-11 w-28 shrink-0 rounded-xl" />)}</div>
+    <div className="mt-4 flex gap-2 overflow-hidden">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-9 w-24 shrink-0 rounded-full" />)}</div>
+    <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-32 rounded-3xl" />)}</div>
+    <Skeleton className="mt-4 h-72 rounded-3xl" />
   </Frame>
 );
 
