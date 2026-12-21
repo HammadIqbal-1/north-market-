@@ -5,7 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ImportPanel } from "@/components/products/import-panel";
+import { ImportPanel } from "@/components/products/lazy-import-panel";
 import { Button } from "@/components/ui/button";
 import { inputClass, TextField } from "@/components/ui/field";
 import { db } from "@/db/local-db";

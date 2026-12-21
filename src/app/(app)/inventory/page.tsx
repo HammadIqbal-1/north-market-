@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { PageHero } from "@/components/ui/page-hero";
 import { LayoutGrid, List, Search } from "lucide-react";
 import Link from "next/link";
@@ -110,7 +111,7 @@ export default function Inventory() {
       </div>
 
       {rows === undefined ? (
-        <p className="mt-8 text-muted">Loading stock…</p>
+        <ListSkeleton />
       ) : rows.length === 0 ? (
         <p className="mt-8 text-muted">{query ? `No products match “${query}”.` : filter === "all" ? "No active products on this device yet." : "Nothing here. Every product in this view is fine."}</p>
       ) : (

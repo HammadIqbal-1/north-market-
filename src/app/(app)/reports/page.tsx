@@ -1,5 +1,6 @@
 "use client";
 
+import { ReportsSkeleton } from "@/components/ui/route-skeletons";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import Link from "next/link";
@@ -51,7 +52,7 @@ export default function Reports() {
     return { rows: stockReport(products, stock), warehouses: warehouses.sort((a, b) => a.name.localeCompare(b.name)), bills, returns };
   }, []);
 
-  if (!data) return <p className="text-muted">Loading reports…</p>;
+  if (!data) return <ReportsSkeleton />;
   const { rows, warehouses, bills, returns } = data;
   const wh = warehouses.find((w) => w.id === warehouseId);
   const scope = wh?.name ?? "Both warehouses";

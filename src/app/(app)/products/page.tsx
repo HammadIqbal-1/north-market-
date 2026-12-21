@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { PageHero } from "@/components/ui/page-hero";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
@@ -43,7 +44,7 @@ export default function Products() {
       </label>
 
       {products === undefined ? (
-        <p className="mt-8 text-muted">Loading products…</p>
+        <ListSkeleton />
       ) : products.length === 0 ? (
         <p className="mt-8 text-muted">{query ? `No products match “${query}”.` : "No products on this device yet. They'll appear after the first sync."}</p>
       ) : (

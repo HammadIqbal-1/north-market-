@@ -1,5 +1,6 @@
 "use client";
 
+import { DashboardSkeleton } from "@/components/ui/route-skeletons";
 import { Cabinet } from "@lucasmarkes/hairline/react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowLeftRight, ChartPie, PackageX, TrendingDown, TrendingUp, TriangleAlert, type LucideIcon } from "lucide-react";
@@ -69,7 +70,7 @@ export default function Dashboard() {
     return { d: buildDashboard(products, stock, warehouses, movements, Date.now(), days), soldBy: netSold(movements) };
   }, [days]);
 
-  if (!data) return <p className="text-muted">Loading…</p>;
+  if (!data) return <DashboardSkeleton />;
   const { d, soldBy } = data;
   const busy = d.daily.some((x) => x.in || x.out);
   const sumIn = d.daily.reduce((n, x) => n + x.in, 0);

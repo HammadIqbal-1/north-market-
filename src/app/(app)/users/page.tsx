@@ -1,5 +1,6 @@
 "use client";
 
+import { UserRowsSkeleton } from "@/components/ui/skeleton";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Plus } from "lucide-react";
@@ -127,7 +128,7 @@ export default function Users() {
       )}
 
       {data === undefined ? (
-        <p className="mt-8 text-muted">Loading users…</p>
+        <UserRowsSkeleton />
       ) : data.users.length === 0 ? (
         <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted">No accounts on this device yet.</p>
       ) : (

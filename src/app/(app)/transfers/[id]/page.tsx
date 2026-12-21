@@ -1,5 +1,6 @@
 "use client";
 
+import { TransferDetailSkeleton } from "@/components/ui/route-skeletons";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowRight } from "lucide-react";
@@ -28,7 +29,7 @@ export default function TransferDetail() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  if (t === undefined) return <p className="text-muted">Loading…</p>;
+  if (t === undefined) return <TransferDetailSkeleton />;
   if (!t) return <p className="text-muted">This transfer isn&apos;t on this device. Go back to Transfers and pick another.</p>;
 
   const name = (wid: string) => warehouses.find((w) => w.id === wid)?.name ?? "Unknown warehouse";

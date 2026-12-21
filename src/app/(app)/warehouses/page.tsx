@@ -1,5 +1,6 @@
 "use client";
 
+import { WarehouseCardsSkeleton } from "@/components/ui/skeleton";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useRouter } from "next/navigation";
@@ -89,7 +90,7 @@ export default function Warehouses() {
           ["Stock value", formatTotal([...data.stats.values()].reduce((n, s) => n + s.value, 0))], ["Open transfers", String([...data.stats.values()].reduce((n, s) => n + s.open, 0))]]} />
 
       {data === undefined ? (
-        <p className="mt-8 text-muted">Loading warehouses…</p>
+        <WarehouseCardsSkeleton />
       ) : data.warehouses.length === 0 ? (
         <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted">No warehouses yet. Add the first one to start counting stock.</p>
       ) : (

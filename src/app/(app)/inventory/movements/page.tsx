@@ -1,5 +1,6 @@
 "use client";
 
+import { MovementRowsSkeleton } from "@/components/ui/skeleton";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Search } from "lucide-react";
@@ -55,7 +56,7 @@ export default function Movements() {
       </div>
 
       {shown === undefined ? (
-        <p className="mt-8 text-muted">Loading…</p>
+        <MovementRowsSkeleton />
       ) : shown.length === 0 ? (
         <p className="mt-8 text-muted">{rows?.length ? "No movements match these filters." : "No movements yet. Stock in, out, adjustments, bills and transfers will appear here."}</p>
       ) : (

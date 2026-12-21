@@ -1,5 +1,6 @@
 "use client";
 
+import { TransferRowsSkeleton } from "@/components/ui/skeleton";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowRight, Plus } from "lucide-react";
@@ -50,7 +51,7 @@ export default function Transfers() {
       </div>}
 
       {rows === undefined ? (
-        <p className="mt-8 text-muted">Loading transfers…</p>
+        <TransferRowsSkeleton />
       ) : rows.length === 0 ? (
         <p className="mt-8 text-muted">{tab === "all" ? "No transfers yet. Start one to move stock between warehouses." : `No ${tab} transfers for ${active?.name ?? "this warehouse"}.`}</p>
       ) : (

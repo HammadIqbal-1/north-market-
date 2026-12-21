@@ -1,5 +1,6 @@
 "use client";
 
+import { ProductDetailSkeleton } from "@/components/ui/route-skeletons";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useParams } from "next/navigation";
@@ -25,7 +26,7 @@ export default function ProductDetail() {
     return { product, warehouses, stock, movements: movements.slice(0, 20) };
   }, [id]);
 
-  if (!data) return <p className="text-muted">Loading…</p>;
+  if (!data) return <ProductDetailSkeleton />;
   if (!data.product) return <p className="text-muted">This product isn&apos;t on this device. Go back to Products and pick another.</p>;
   const { product, warehouses, stock, movements } = data;
   const total = stock.reduce((n, s) => n + s.quantity, 0);
