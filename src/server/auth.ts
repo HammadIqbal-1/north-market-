@@ -111,9 +111,14 @@ export async function trustDevice(userId: string, existing?: string) {
  * Prepares a reset code if the account exists. Always returns a browser-binding token so the reply is identical for unknown emails.
  * The mail itself is returned as `send` for the caller to run after the answer has gone out: waiting for the mail server only when
  * the account exists would make the response slower for real accounts and show which emails have one.
+ * A reset that is already waiting is never replaced by a stranger's request: only the browser that asked (it carries the matching
+ * `pendingBind`) may ask again, which keeps its binding and sends a fresh code. Anyone else gets a useless token and no mail.
  */
-export async function startReset(email: string) {
-  const bind = randomBytes(24).toString("base64url");
+export async function startReset(email: string, pendingBind?: string) {
+  const live = await OtpModel.findOne({ _id: `reset:${email}`, expiresAt: { $gt: new Date() } }).lean();
+  const mine = !!pendingBind && (live?.payload as { bind?: string } | undefined)?.bind === hmac(pendingBind);
+  if (live && !mine) return { bind: randomBytes(24).toString("base64url"), send: undefined };
+  const bind = mine ? pendingBind! : randomBytes(24).toString("base64url");
   let send: (() => Promise<void>) | undefined;
   if (await UserModel.exists({ email, active: true })) {
     const code = await issueOtp(email, "reset", { bind: hmac(bind) });
@@ -131,5 +136,6 @@ export async function finishReset(email: string, code: string, password: string,
   const user = await UserModel.findOneAndUpdate({ email, active: true }, { passwordHash: await hashPassword(password), trustedDevices: [] });
   if (!user) throw BAD_CODE;
   await SessionModel.deleteMany({ userId: user._id });
+  await OtpModel.deleteMany({ _id: { $in: [`new-device:${email}`, `signup:${email}`] } }); // no old code outlives the password it was issued for
   return user; // the emailed code proved the mailbox, so the caller signs this browser in and trusts it
 }

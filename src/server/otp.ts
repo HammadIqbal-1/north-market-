@@ -46,6 +46,7 @@ export async function consumeOtp(email: string, purpose: Purpose, code: string) 
   if (!row) return null;
   const want = Buffer.from(row.codeHash), got = Buffer.from(hmac(`${email}:${code}`));
   if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
-  await OtpModel.deleteOne({ _id });
+  // Single use: of two parallel requests with the right code, only the one that actually deletes the row gets through.
+  if (!(await OtpModel.findOneAndDelete({ _id, codeHash: row.codeHash }))) return null;
   return { payload: row.payload as unknown };
 }
