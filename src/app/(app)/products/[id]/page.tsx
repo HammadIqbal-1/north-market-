@@ -1,6 +1,7 @@
 "use client";
 
 import { ProductDetailSkeleton } from "@/components/ui/route-skeletons";
+import { BackLink } from "@/components/ui/back-link";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useParams } from "next/navigation";
@@ -34,7 +35,7 @@ export default function ProductDetail() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <PageHero lead={<ProductThumb product={product} className="size-20 text-2xl md:size-24 md:text-3xl" />} title={product.name}
+      <PageHero back={<BackLink href="/products">Products</BackLink>} lead={<ProductThumb product={product} className="size-20 text-2xl md:size-24 md:text-3xl" />} title={product.name}
         subtitle={`${product.sku} · ${product.category}${product.active ? "" : " · Inactive"}`} />
 
       <dl className={`grid grid-cols-2 gap-3 ${seeCost ? "md:grid-cols-4" : "md:grid-cols-2"}`}>

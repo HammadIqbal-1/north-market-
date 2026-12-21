@@ -1,5 +1,6 @@
 "use client";
 
+import { BackLink } from "@/components/ui/back-link";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ProductForm } from "@/components/products/product-form";
@@ -12,7 +13,7 @@ export default function NewProduct() {
   if (role !== "owner") return <p className="text-muted">Only owners can add products.</p>;
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHero title="New product" />
+      <PageHero back={<BackLink href="/products">Products</BackLink>} title="New product" />
       <div className="mt-5" />
       <ProductForm categories={categories} />
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { TransferDetailSkeleton } from "@/components/ui/route-skeletons";
+import { BackLink } from "@/components/ui/back-link";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowRight } from "lucide-react";
@@ -62,7 +63,7 @@ export default function TransferDetail() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHero title={t.number} subtitle={<span className="flex items-center gap-2 text-lg font-medium">{name(t.sourceId)}<ArrowRight aria-label="to" className="size-5" />{name(t.destinationId)}</span>}>
+      <PageHero back={<BackLink href="/transfers">Transfers</BackLink>} title={t.number} subtitle={<span className="flex items-center gap-2 text-lg font-medium">{name(t.sourceId)}<ArrowRight aria-label="to" className="size-5" />{name(t.destinationId)}</span>}>
         <div className="flex flex-wrap items-center gap-3">
           <TransferStatusBadge status={t.status} />
           {t.sync !== "synced" && <SyncBadge state={t.sync} />}
