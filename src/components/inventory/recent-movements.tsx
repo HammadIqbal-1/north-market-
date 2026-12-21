@@ -8,11 +8,9 @@ import { formatDateTime } from "@/lib/format";
 
 export function RecentMovements({ warehouseId, limit = 8 }: { warehouseId?: string; limit?: number }) {
   const rows = useLiveQuery(async () => {
-    const all = await db.movements.orderBy("clientCreatedAt").reverse().toArray();
+    const recent = await db.movements.orderBy("clientCreatedAt").reverse().filter((m) => !warehouseId || m.warehouseId === warehouseId).limit(limit).toArray();
     const [products, warehouses] = await Promise.all([db.products.toArray(), db.warehouses.toArray()]);
-    return all
-      .filter((m) => !warehouseId || m.warehouseId === warehouseId)
-      .slice(0, limit)
+    return recent
       .map((m) => ({ m, product: products.find((p) => p.id === m.productId)?.name ?? "Unknown product", warehouse: warehouses.find((w) => w.id === m.warehouseId)?.name }));
   }, [warehouseId, limit]);
 

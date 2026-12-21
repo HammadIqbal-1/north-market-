@@ -2,13 +2,15 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { Printer } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { useNavReset } from "@/components/navigation/nav-link";
 import { ReturnSlip } from "@/components/billing/return-slip";
 import { useCameraSupported } from "@/components/scan/camera-scanner";
 import { CameraScanner } from "@/components/scan/lazy-camera-scanner";
 import { ScanInput } from "@/components/scan/scan-input";
 import { SyncBadge } from "@/components/sync/sync-badge";
 import { Button } from "@/components/ui/button";
+import { Pager, usePaged } from "@/components/ui/pager";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { inputClass } from "@/components/ui/field";
 import { PageHero } from "@/components/ui/page-hero";
@@ -35,12 +37,14 @@ export default function Returns() {
   const [confirm, setConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [slip, setSlip] = useState<SalesReturn | null>(null);
+  useNavReset(useCallback(() => setSlip(null), []));
   const [camera, setCamera] = useState(false);
   const cameraSupported = useCameraSupported();
   // Owners see every return; salesmen only those from warehouses they work in.
   const scope = role === "owner" ? undefined : warehouseIds;
-  const recent = useLiveQuery(() => recentReturns(scope), [role, warehouseIds]);
+  const recent = useLiveQuery(() => recentReturns(scope, Infinity), [role, warehouseIds]);
 
+  const { items, pager } = usePaged(recent);
   const stats = useLiveQuery(() => returnStatsToday(scope), [role, warehouseIds]);
 
   const reset = () => { setBill(null); setQty({}); setFaulty(false); setReason("changed_mind"); setMessage(""); setConfirm(false); setChoices([]); };
@@ -85,7 +89,7 @@ export default function Returns() {
   if (slip)
     return (
       <div className="mx-auto grid max-w-3xl gap-4 md:grid-cols-[22rem_1fr] md:items-start md:gap-8 print:block">
-        <ReturnSlip ret={slip} servedBy={name} />
+        <ReturnSlip ret={slip} servedBy={slip.createdBy === userId ? name : "Staff"} />
         <aside className="order-first card p-4 md:sticky md:top-0 md:order-none print:hidden">
           <p className="text-sm text-muted">Return {slip.returnNo} · bill {slip.billNo}</p>
           <p className="text-3xl font-extrabold tracking-tight tabular-nums">{formatMoney(slip.total)}</p>
@@ -160,16 +164,19 @@ export default function Returns() {
       )}
 
       {recent && recent.length > 0 && (
-        <section aria-label="Recent returns" className="mt-8">
-          <h2 className="pb-2 text-sm text-muted">Recent returns</h2>
+        <section aria-label="Returns history" className="mt-8">
+          <h2 className="pb-2 text-sm text-muted">Returns history</h2>
           <ul className="card divide-y divide-border">
-            {recent.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                <span><b>{r.returnNo}</b> <span className="text-sm text-muted">· bill {r.billNo} · {formatDateTime(r.clientCreatedAt)}{r.restock ? "" : " · not restocked"}</span></span>
-                <span className="font-semibold tabular-nums">{formatMoney(r.total)}</span>
+            {items?.map((r) => (
+              <li key={r.id}>
+                <button type="button" onClick={() => setSlip(r)} className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-sand/50">
+                  <span><b>{r.returnNo}</b> <span className="text-sm text-muted">· bill {r.billNo} · {formatDateTime(r.clientCreatedAt)}{r.restock ? "" : " · not restocked"}</span></span>
+                  <span className="font-semibold tabular-nums">{formatMoney(r.total)}</span>
+                </button>
               </li>
             ))}
           </ul>
+          <Pager {...pager} />
         </section>
       )}
 
