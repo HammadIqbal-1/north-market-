@@ -61,3 +61,18 @@ Remove both testing switches. Rotate the Atlas password (it was pasted in chat).
 - Checked 2026-12-21: full suite (30 files, 161 tests), typecheck, lint and build pass; a real sale and an offline sale worked in the browser. Not done: a salesman-view browser check (needs a salesman with a real mailbox).
 - Before launch: rotate the Atlas password, drop the `northstock_test` privilege from the app user, set `FIRST_OWNER_EMAIL`, `AUTH_SECRET`, `SMTP_*`, delete the `QA Salesman` test user, remove `OPEN_SIGNUP_FOR_TESTING` and `DISABLE_RATE_LIMITS`.
 - Nothing is committed or pushed.
+
+## Update 2026-12-21 (later): loading skeletons, reload role fix, security review
+
+- Loading UI: every route has its own `loading.tsx` using a skeleton shaped like that screen (`src/components/ui/route-skeletons.tsx`, pieces in `skeleton.tsx`). AppShell shows the same skeleton on reload while the session check runs. The scanner and the import panel are lazy-loaded.
+- Reload showed the salesman menu: `useSession()` has no role on the server, so it fell back to the lowest role. Fixed with a display-only `ns_role` cookie (set at sign-in and refreshed by `/api/auth/me`, cleared on logout), read by `src/app/(app)/layout.tsx` and passed to AppShell as `initialRole`. It grants nothing; every API still checks the real session.
+- Security review (static plus no-cookie and forged-cookie probes): no high-confidence vulnerabilities. Probes returned 401 for no cookie and for a forged cookie, and 403 for a cross-site POST.
+- Accepted risk: sign-out leaves the local database on the device (staff are trusted). Unsent changes are never lost: sign-out does not touch the outbox, and `adoptAccount` refuses to wipe while it has items.
+- Production notes:
+  - Serve over HTTPS only. The `secure` cookie flag is on only when `NODE_ENV` is production.
+  - Set `FIRST_OWNER_EMAIL` (production refuses first-owner sign-up without it) and `APP_URL` (invite links otherwise use the request host).
+  - Run behind a proxy that sets `x-forwarded-for` (Vercel does). Otherwise per-IP limits can be spoofed; per-email limits still hold.
+  - The script CSP in `src/proxy.ts` is report-only. Once the console shows no violations (scanner WASM, service worker, print), switch `HEADER` to `Content-Security-Policy`.
+  - Optional: sessions last a fixed 30 days with no idle timeout; shorten it if computers are shared.
+  - `pnpm audit --prod` shows one moderate `semver` ReDoS inside `@serwist/turbopack` (build tool, not reachable from user input). Clears on the next Serwist update.
+- Committed this session: `feat: add route-shaped loading skeletons and lazy-load scanner and import` and `fix: draw the right role menu on reload using a role hint cookie`. The earlier line "Nothing is committed or pushed" is out of date; nothing is pushed.
