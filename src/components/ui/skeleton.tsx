@@ -1,23 +1,16 @@
 import type { ReactNode } from "react";
-import { PageHero } from "@/components/ui/page-hero";
 import { cn } from "@/lib/utils";
 
 /** A pulsing block. Size it like the thing it stands in for, so nothing jumps when the real content arrives. */
-export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("animate-pulse rounded-lg bg-border motion-reduce:animate-none", className)} />;
+export function Skeleton({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return <div aria-hidden style={style} className={cn("animate-pulse rounded-lg bg-border motion-reduce:animate-none", className)} />;
 }
 
-// On the dark hero band a grey block would glare, so bars there use the hero's own text colour.
-const onHero = "bg-chrome-foreground/20";
 const times = (n: number) => Array.from({ length: n }, (_, i) => i);
 
-/** The real hero band: real title, real subtitle and stat labels (they are fixed text); only the numbers and buttons are bars. */
-export function HeroSkeleton({ title, subtitle, stats = [], actions = 0, lead }: { title?: ReactNode; subtitle?: ReactNode; stats?: string[]; actions?: number; lead?: ReactNode }) {
-  return (
-    <PageHero lead={lead} title={title ?? <Skeleton className={cn("h-9 w-48", onHero)} />} subtitle={subtitle}
-      actions={actions > 0 ? times(actions).map((i) => <Skeleton key={i} className={cn("h-11 w-32 rounded-full", onHero)} />) : undefined}
-      stats={stats.map((s) => [s, <Skeleton key={s} className={cn("mt-1 h-7 w-14", onHero)} />] as [ReactNode, ReactNode])} />
-  );
+/** The hero band as one grey block, as tall as the real band (taller when it carries stat numbers). The props only decide the height. */
+export function HeroSkeleton({ subtitle, stats = [] }: { title?: ReactNode; subtitle?: ReactNode; stats?: string[]; actions?: number; lead?: ReactNode }) {
+  return <Skeleton className={cn("rounded-[2rem]", stats.length ? "h-60 md:h-[232px]" : subtitle ? "h-28 md:h-[132px]" : "h-24 md:h-[104px]")} />;
 }
 
 export const SearchSkeleton = ({ className }: { className?: string }) => <Skeleton className={cn("h-12 w-full rounded-lg", className)} />;
@@ -130,22 +123,5 @@ export function FormSkeleton({ fields = 6 }: { fields?: number }) {
     <div role="status" aria-label="Loading" className="mt-5 grid gap-4 card p-5 md:grid-cols-2">
       {times(fields).map((i) => <div key={i} className="space-y-2"><Skeleton className="h-3.5 w-24" /><Skeleton className="h-12 w-full" /></div>)}
     </div>
-  );
-}
-
-/** A titled settings-style card of rows (label + control). */
-export function SectionSkeleton({ rows = 3 }: { rows?: number }) {
-  return (
-    <section aria-hidden className="mt-6">
-      <Skeleton className="h-6 w-40" />
-      <div className="mt-3 divide-y divide-border overflow-hidden card">
-        {times(rows).map((i) => (
-          <div key={i} className="flex min-h-16 items-center justify-between gap-4 px-4 py-3">
-            <div className="flex-1 space-y-2"><Skeleton className="h-4 w-1/3" /><Skeleton className="h-3 w-1/2" /></div>
-            <Skeleton className="h-8 w-14 rounded-full" />
-          </div>
-        ))}
-      </div>
-    </section>
   );
 }

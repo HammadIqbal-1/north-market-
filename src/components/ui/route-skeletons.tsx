@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { FormSkeleton, HeroSkeleton, ListSkeleton, MovementRowsSkeleton, PillsSkeleton, SearchSkeleton, SectionSkeleton, Skeleton, TableSkeleton, TilesSkeleton, TransferRowsSkeleton, UserRowsSkeleton, WarehouseCardsSkeleton } from "@/components/ui/skeleton";
+import { FormSkeleton, HeroSkeleton, ListSkeleton, MovementRowsSkeleton, PillsSkeleton, SearchSkeleton, Skeleton, TableSkeleton, TilesSkeleton, TransferRowsSkeleton, UserRowsSkeleton, WarehouseCardsSkeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 // One placeholder per screen, built from that screen's real frame: same widths, hero, toolbar and row shapes.
@@ -9,25 +9,15 @@ const Frame = ({ wide = "max-w-6xl", children }: { wide?: string; children: Reac
 
 export const DashboardSkeleton = () => (
   <div role="status" aria-label="Loading" className="mx-auto max-w-6xl">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-extrabold">Dashboard</h1>
-      <Skeleton className="h-11 w-60 rounded-full" />
-    </div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><Skeleton className="h-8 w-44" /><Skeleton className="h-11 w-60 rounded-full" /></div>
     <div className="mt-5 grid gap-5 lg:grid-cols-12">
-      <section className="dash-hero p-6 md:p-8 lg:col-span-8">
-        <div className="relative space-y-4">
-          <Skeleton className="h-4 w-56 bg-chrome-foreground/20" />
-          <Skeleton className="h-16 w-3/4 bg-chrome-foreground/20 md:h-24" />
-          <Skeleton className="h-4 w-2/3 bg-chrome-foreground/20" />
-          <Skeleton className="h-40 w-full bg-chrome-foreground/20" />
-        </div>
-      </section>
-      <section className="card min-w-0 p-5 md:p-6 lg:col-span-4">
-        <h2 className="mb-4 text-lg font-bold">Insights</h2>
-        <div className="space-y-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
-      </section>
+      <Skeleton className="h-80 rounded-[2rem] lg:col-span-8" />
+      <Skeleton className="h-80 rounded-3xl lg:col-span-4" />
+      <Skeleton className="h-72 rounded-3xl lg:col-span-7" />
+      <Skeleton className="h-72 rounded-3xl lg:col-span-5" />
+      <Skeleton className="h-72 rounded-3xl lg:col-span-5" />
+      <Skeleton className="h-72 rounded-3xl lg:col-span-7" />
     </div>
-    <div className="mt-5 grid gap-5 lg:grid-cols-3">{[0, 1, 2].map((i) => <section key={i} className="card p-5 md:p-6"><Skeleton className="h-6 w-32" /><Skeleton className="mt-4 h-32 w-full" /></section>)}</div>
   </div>
 );
 
@@ -74,7 +64,7 @@ export const BillSkeleton = ({ title }: { title: string }) => (
       <div><Skeleton className="h-14 w-full" /><Skeleton className="mt-6 h-32 w-full border border-dashed border-border bg-transparent" /></div>
       <aside className="space-y-4">
         <div className="card space-y-3 p-4"><div className="flex items-baseline justify-between"><Skeleton className="h-4 w-16" /><Skeleton className="h-8 w-28" /></div><Skeleton className="h-14 w-full rounded-full" /></div>
-        <section className="card space-y-3 p-4"><h2 className="text-lg font-bold">Recent bills</h2><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></section>
+        <section className="card space-y-3 p-4"><Skeleton className="h-6 w-32" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></section>
       </aside>
     </div>
   </Frame>
@@ -104,8 +94,17 @@ export const WarehousesSkeleton = () => (
   <Frame><HeroSkeleton title="Warehouses" subtitle="Where your stock lives. Stock is counted per warehouse." actions={1} stats={["Active warehouses", "Units held", "Stock value", "Open transfers"]} /><WarehouseCardsSkeleton /></Frame>
 );
 
+/** Settings as grey blocks at the real screen's measured sizes: hero, the section menu, and one block per section. */
 export const SettingsSkeleton = () => (
-  <Frame><HeroSkeleton title="Settings" subtitle="These apply to this computer or phone only." /><SectionSkeleton /><SectionSkeleton rows={2} /><SectionSkeleton /></Frame>
+  <div role="status" aria-label="Loading" className="mx-auto max-w-6xl">
+    <Skeleton className="h-64 rounded-[2rem] md:h-[225px]" />
+    <div className="mt-8 grid gap-8 md:grid-cols-[13rem_1fr]">
+      <div className="-mx-4 flex gap-1 overflow-hidden px-4 md:mx-0 md:flex-col md:px-0">{[0, 1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-11 w-32 shrink-0 rounded-xl md:w-full" />)}</div>
+      <div className="space-y-10 pb-6">
+        {[258, 526, 128, 128, 138, 358, 310].map((h) => <Skeleton key={h} style={{ height: h }} className="rounded-3xl" />)}
+      </div>
+    </div>
+  </div>
 );
 
 export const MoreSkeleton = () => (
@@ -120,10 +119,10 @@ export const NewProductSkeleton = () => <Frame><HeroSkeleton title="New product"
 
 export const ProductDetailSkeleton = () => (
   <Frame wide="max-w-4xl">
-    <HeroSkeleton lead={<Skeleton className="size-20 shrink-0 rounded-2xl bg-chrome-foreground/20 md:size-24" />} />
+    <HeroSkeleton stats={["x"]} />
     <TilesSkeleton />
-    <section className="mt-6"><h2 className="pb-2 text-lg font-bold">Stock by warehouse</h2><ListSkeleton rows={2} /></section>
-    <section className="mt-6"><h2 className="pb-2 text-lg font-bold">Details</h2><FormSkeleton fields={6} /></section>
+    <section className="mt-6"><Skeleton className="mb-3 h-6 w-44" /><ListSkeleton rows={2} /></section>
+    <section className="mt-6"><Skeleton className="mb-3 h-6 w-24" /><FormSkeleton fields={6} /></section>
   </Frame>
 );
 
@@ -141,3 +140,4 @@ export function RouteSkeleton({ path }: { path: string }) {
   const Fit = ROUTES.find(([re]) => re.test(path))?.[1] ?? ProductsSkeleton;
   return <Fit />;
 }
+
