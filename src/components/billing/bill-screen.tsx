@@ -3,7 +3,9 @@
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Printer, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { useNavReset } from "@/components/navigation/nav-link";
+import { BillHistory } from "@/components/billing/bill-history";
 import { Receipt } from "@/components/billing/receipt";
 import { useCameraSupported } from "@/components/scan/camera-scanner";
 import { CameraScanner } from "@/components/scan/lazy-camera-scanner";
@@ -41,13 +43,16 @@ export function BillScreen({ kind }: { kind: BillKind }) {
   const cameraSupported = useCameraSupported();
   const [saving, setSaving] = useState(false);
   const [receipt, setReceipt] = useState<Bill | null>(null);
+  const [history, setHistory] = useState(false);
+  useNavReset(useCallback(() => { setReceipt(null); setHistory(false); }, []));
   const recent = useLiveQuery(
-    () => db.bills.where("[kind+clientCreatedAt]").between([kind, 0], [kind, Infinity]).reverse().filter((b) => b.warehouseId === warehouse?.id && (allBills || b.createdBy === userId)).limit(8).toArray(),
+    () => db.bills.where("[kind+clientCreatedAt]").between([kind, new Date().setHours(0, 0, 0, 0)], [kind, Infinity]).reverse().filter((b) => b.warehouseId === warehouse?.id && (allBills || b.createdBy === userId)).limit(6).toArray(),
     [kind, allBills, userId, warehouse?.id],
   );
 
   // A bill made by someone else shows that person's name when this device knows them (admins do), never a raw id.
   const seller = useLiveQuery(async () => (receipt && receipt.createdBy !== userId ? (await db.users.get(receipt.createdBy))?.name : undefined), [receipt?.createdBy, userId]);
+  const billReturns = useLiveQuery(async () => (receipt ? (await db.returns.toArray()).filter((r) => r.billId === receipt.id) : []), [receipt?.id]);
   const today = useLiveQuery(async () => {
     const from = new Date().setHours(0, 0, 0, 0);
     const bills = await db.bills.where("[kind+clientCreatedAt]").between([kind, from], [kind, Infinity]).filter((b) => b.warehouseId === warehouse?.id && (allBills || b.createdBy === userId)).toArray();
@@ -101,14 +106,21 @@ export function BillScreen({ kind }: { kind: BillKind }) {
           <p className="text-sm text-muted">{receipt.kind === "sale" ? "Sale" : "Purchase"} {receipt.billNo}</p>
           <p className="text-3xl font-extrabold tracking-tight tabular-nums">{formatMoney(receipt.total)}</p>
           <p role="status" className="mt-1"><SyncBadge state={receipt.sync} /></p>
+          <p className="mt-1 text-sm text-muted">{warehouse?.name}</p>
+          {billReturns && billReturns.length > 0 && (
+            <p className="mt-2 rounded-lg bg-maple/10 p-2 text-sm font-medium text-maple">Returned: {billReturns.map((r) => `${r.returnNo} (${formatMoney(r.total)})`).join(", ")}</p>
+          )}
           {receipt.sync === "pending" && <p className="mt-0.5 text-sm text-muted">It will sync when you&apos;re connected.</p>}
           <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-1">
             <Button size="lg" onClick={() => window.print()}><Printer aria-hidden className="size-5" />Print bill</Button>
-            <Button size="lg" variant="secondary" onClick={() => setReceipt(null)}>{kind === "sale" ? "New sale" : "New purchase"}</Button>
+            <Button size="lg" variant="secondary" onClick={() => setReceipt(null)}>{history ? "Back to history" : kind === "sale" ? "New sale" : "New purchase"}</Button>
           </div>
         </aside>
       </div>
     );
+
+  if (history)
+    return <BillHistory kind={kind} warehouseId={warehouse?.id} userId={userId} allBills={allBills} onOpen={setReceipt} onClose={() => setHistory(false)} />;
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -151,9 +163,9 @@ export function BillScreen({ kind }: { kind: BillKind }) {
           </div>
 
           <section aria-labelledby="recent-bills" className="card p-4">
-            <h2 id="recent-bills" className="text-lg font-bold">Recent bills</h2>
+            <h2 id="recent-bills" className="text-lg font-bold">Today&apos;s bills</h2>
             {!recent || recent.length === 0 ? (
-              <p className="mt-2 text-sm text-muted">No bills yet on this device.</p>
+              <p className="mt-2 text-sm text-muted">No bills yet today.</p>
             ) : (
               <ul className="mt-2 divide-y divide-border">
                 {recent.map((b) => (
@@ -166,6 +178,7 @@ export function BillScreen({ kind }: { kind: BillKind }) {
                 ))}
               </ul>
             )}
+            <Button variant="secondary" className="mt-2 w-full" onClick={() => setHistory(true)}>View all history</Button>
           </section>
         </aside>
       </div>
