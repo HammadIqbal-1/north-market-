@@ -1,5 +1,6 @@
 "use client";
 
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { PageHero } from "@/components/ui/page-hero";
 import { LayoutGrid, List, Search } from "lucide-react";
 import Link from "next/link";
@@ -9,6 +10,7 @@ import { StockDialog, type Op } from "@/components/inventory/stock-dialog";
 import { StockActions, StockStatus } from "@/components/inventory/stock-bits";
 import { ProductThumb } from "@/components/products/product-thumb";
 import { inputClass } from "@/components/ui/field";
+import { Pager, usePaged } from "@/components/ui/pager";
 import { useCan, useSession } from "@/features/auth/session";
 import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
 import { useProducts, type ProductRow } from "@/features/products/use-products";
@@ -44,6 +46,7 @@ export default function Inventory() {
   const low = inCategory?.filter((p) => p.total <= p.reorderLevel) ?? [];
   const out = inCategory?.filter((p) => p.inWarehouse === 0) ?? [];
   const rows = (filter === "low" ? low : filter === "out" ? out : inCategory)?.toSorted(SORTS[sort]);
+  const { items, pager } = usePaged(rows, [query, filter, category, sort, warehouse?.id].join("|"));
   const open = (product: ProductRow, op: Op) => { setNotice(""); setSelected({ product, op }); };
 
   const sum = (f: (p: ProductRow) => number) => inCategory?.reduce((n, p) => n + f(p), 0);
@@ -110,7 +113,7 @@ export default function Inventory() {
       </div>
 
       {rows === undefined ? (
-        <p className="mt-8 text-muted">Loading stock…</p>
+        <ListSkeleton />
       ) : rows.length === 0 ? (
         <p className="mt-8 text-muted">{query ? `No products match “${query}”.` : filter === "all" ? "No active products on this device yet." : "Nothing here. Every product in this view is fine."}</p>
       ) : (
@@ -129,7 +132,7 @@ export default function Inventory() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {rows.map((p) => (
+                {items?.map((p) => (
                   <tr key={p.id} className="align-middle">
                     <td className="p-3">
                       <Link href={`/products/${p.id}`} className="flex items-center gap-3">
@@ -157,7 +160,7 @@ export default function Inventory() {
 
           {/* Cards: the only layout on phones, and the grid view elsewhere. */}
           <ul className={cn("mt-5 grid gap-3", view === "list" ? "md:hidden" : "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 sm:gap-4")}>
-            {rows.map((p) => (
+            {items?.map((p) => (
               <li key={p.id} className="flex flex-col card p-3">
                 <Link href={`/products/${p.id}`} className={cn("flex gap-3", view === "grid" && "sm:flex-col")}>
                   <ProductThumb product={p} className={cn("size-20 text-xl", view === "grid" && "sm:aspect-square sm:size-auto sm:text-4xl")} />
@@ -184,6 +187,7 @@ export default function Inventory() {
               </li>
             ))}
           </ul>
+          <Pager {...pager} />
         </>
       )}
 

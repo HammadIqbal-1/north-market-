@@ -1,8 +1,9 @@
 "use client";
 
+import { RouteSkeleton } from "@/components/ui/route-skeletons";
 import { LogoMark } from "@/components/brand/logo";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { BottomNav } from "@/components/navigation/bottom-nav";
 import { Sidebar } from "@/components/navigation/sidebar";
 import { StatusPill } from "@/components/sync/status-pill";
@@ -11,10 +12,18 @@ import { useSync } from "@/features/sync/use-sync";
 import { fetchMe, logout } from "@/lib/api/auth";
 import { adoptAccount } from "@/db/repositories/users";
 import { allowed, homeFor } from "@/lib/permissions/nav";
+import type { Role } from "@/types/inventory";
 import { WarehouseSwitcher } from "./warehouse-switcher";
 
-export function AppShell({ children }: { children: ReactNode }) {
-  const { role, name } = useSession();
+const noSubscribe = () => () => {};
+
+export function AppShell({ children, initialRole }: { children: ReactNode; initialRole?: Role }) {
+  // False on the server and during hydration, true once the browser has read the saved session. Until then useSession() can only give
+  // the lowest role (the salesman menu on every reload), so the server's role hint is used for the menu instead.
+  const known = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const session = useSession();
+  const role = known ? session.role : (initialRole ?? session.role);
+  const name = session.name;
   const router = useRouter();
   const signedIn = useSignedIn();
   useEffect(() => { if (!signedIn) router.replace("/login"); }, [signedIn, router]);
@@ -62,7 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="hidden text-sm font-medium text-muted lg:block">{name}</span>
           </div>
         </header>
-        <main ref={pane} id="main" className="flex-1 px-4 md:overflow-y-auto print:overflow-visible py-6 pb-28 md:px-8 md:pb-10">{ok && signedIn && checked ? children : null}</main>
+        <main ref={pane} id="main" className="flex-1 px-4 md:overflow-y-auto print:overflow-visible py-6 pb-28 md:px-8 md:pb-10">{ok && signedIn && checked ? children : <RouteSkeleton path={path} />}</main>
       </div>
       <BottomNav role={role} />
     </div>

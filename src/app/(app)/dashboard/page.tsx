@@ -1,11 +1,13 @@
 "use client";
 
+import { DashboardSkeleton } from "@/components/ui/route-skeletons";
 import { Cabinet } from "@lucasmarkes/hairline/react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowLeftRight, ChartPie, PackageX, TrendingDown, TrendingUp, TriangleAlert, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { BusinessPulse } from "@/components/dashboard/business-pulse";
 import { RecentMovements } from "@/components/inventory/recent-movements";
 import { SetupChecklist } from "@/components/onboarding/setup-checklist";
 import { ProductThumb } from "@/components/products/product-thumb";
@@ -69,7 +71,7 @@ export default function Dashboard() {
     return { d: buildDashboard(products, stock, warehouses, movements, Date.now(), days), soldBy: netSold(movements) };
   }, [days]);
 
-  if (!data) return <p className="text-muted">Loading…</p>;
+  if (!data) return <DashboardSkeleton />;
   const { d, soldBy } = data;
   const busy = d.daily.some((x) => x.in || x.out);
   const sumIn = d.daily.reduce((n, x) => n + x.in, 0);
@@ -106,6 +108,8 @@ export default function Dashboard() {
       </header>
 
       <SetupChecklist />
+
+      <BusinessPulse days={days} />
 
       <div className="mt-5 grid gap-5 lg:grid-cols-12">
         <section aria-label="Stock value" className="dash-hero p-6 md:p-8 lg:col-span-8">

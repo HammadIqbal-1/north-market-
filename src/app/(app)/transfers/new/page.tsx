@@ -1,10 +1,12 @@
 "use client";
 
+import { BackLink } from "@/components/ui/back-link";
 import { PageHero } from "@/components/ui/page-hero";
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { CameraScanner, useCameraSupported } from "@/components/scan/camera-scanner";
+import { useCameraSupported } from "@/components/scan/camera-scanner";
+import { CameraScanner } from "@/components/scan/lazy-camera-scanner";
 import { ScanInput } from "@/components/scan/scan-input";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -76,7 +78,7 @@ export default function NewTransfer() {
   const select = cn(inputClass, "mt-1.5");
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHero title="New transfer" />
+      <PageHero back={<BackLink href="/transfers">Transfers</BackLink>} title="New transfer" />
 
       <div className="mt-5 grid grid-cols-2 gap-3">
         <label className="block text-sm font-medium">From

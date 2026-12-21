@@ -1,11 +1,13 @@
 "use client";
 
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { PageHero } from "@/components/ui/page-hero";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { ProductThumb } from "@/components/products/product-thumb";
 import { ButtonLink } from "@/components/ui/button";
+import { Pager, usePaged } from "@/components/ui/pager";
 import { inputClass } from "@/components/ui/field";
 import { useSession } from "@/features/auth/session";
 import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
@@ -24,6 +26,7 @@ export default function Products() {
   const { active: warehouse } = useActiveWarehouse();
   const [query, setQuery] = useState("");
   const products = useProducts(query, warehouse?.id);
+  const { items, pager } = usePaged(products, query);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -43,7 +46,7 @@ export default function Products() {
       </label>
 
       {products === undefined ? (
-        <p className="mt-8 text-muted">Loading products…</p>
+        <ListSkeleton />
       ) : products.length === 0 ? (
         <p className="mt-8 text-muted">{query ? `No products match “${query}”.` : "No products on this device yet. They'll appear after the first sync."}</p>
       ) : (
@@ -60,7 +63,7 @@ export default function Products() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {products.map((p) => (
+              {items?.map((p) => (
                 <tr key={p.id} className="hover:bg-sand/50">
                   <td className="p-0">
                     <Link href={`/products/${p.id}`} className="flex items-center gap-3 p-3">
@@ -79,7 +82,7 @@ export default function Products() {
           </table>
 
           <ul className="mt-5 divide-y divide-border overflow-hidden card md:hidden">
-            {products.map((p) => (
+            {items?.map((p) => (
               <li key={p.id}>
                 <Link href={`/products/${p.id}`} className="flex min-h-16 items-center gap-3 p-4">
                   <ProductThumb product={p} className="size-14 text-lg" />
@@ -96,6 +99,7 @@ export default function Products() {
               </li>
             ))}
           </ul>
+          <Pager {...pager} />
         </>
       )}
     </div>

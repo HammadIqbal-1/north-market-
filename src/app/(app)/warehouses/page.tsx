@@ -1,5 +1,6 @@
 "use client";
 
+import { WarehouseCardsSkeleton } from "@/components/ui/skeleton";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useRouter } from "next/navigation";
@@ -7,13 +8,14 @@ import { Plus, TriangleAlert, Warehouse as WarehouseIcon } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { Pager, usePaged } from "@/components/ui/pager";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TextField } from "@/components/ui/field";
 import { db } from "@/db/local-db";
 import { saveWarehouse, setWarehouseActive, WarehouseError } from "@/db/repositories/warehouses";
 import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
 import { stockReport } from "@/features/reports/reports";
-import { formatTotal } from "@/lib/format";
+import { formatDateTime, formatTotal } from "@/lib/format";
 import { warehouseSchema } from "@/lib/validation/warehouse";
 import type { Warehouse } from "@/types/inventory";
 import { cn } from "@/lib/utils";
@@ -26,6 +28,7 @@ export default function Warehouses() {
   const data = useLiveQuery(async () => {
     const [warehouses, products, stock, transfers] = await Promise.all([db.warehouses.toArray(), db.products.toArray(), db.stock.toArray(), db.transfers.toArray()]);
     const rows = stockReport(products, stock);
+    const last = new Map(await Promise.all(warehouses.map(async (w) => [w.id, (await db.movements.where("[warehouseId+clientCreatedAt]").between([w.id, 0], [w.id, Infinity]).last())?.clientCreatedAt] as const)));
     return {
       warehouses: warehouses.sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name)),
       stats: new Map(warehouses.map((w) => {
@@ -35,11 +38,13 @@ export default function Warehouses() {
           value: rows.reduce((n, r) => n + inW(r) * r.product.purchasePrice, 0),
           low: rows.filter((r) => inW(r) > 0 && inW(r) <= r.product.reorderLevel).length,
           out: rows.filter((r) => inW(r) === 0).length,
+          last: last.get(w.id),
           open: transfers.filter((t) => (t.status === "draft" || t.status === "dispatched") && (t.sourceId === w.id || t.destinationId === w.id)).length,
         }];
       })),
     };
   }, []);
+  const { items, pager } = usePaged(data?.warehouses);
 
   const [form, setForm] = useState<Form>(null);
   const [errors, setErrors] = useState<{ name?: string; code?: string; form?: string }>({});
@@ -89,12 +94,12 @@ export default function Warehouses() {
           ["Stock value", formatTotal([...data.stats.values()].reduce((n, s) => n + s.value, 0))], ["Open transfers", String([...data.stats.values()].reduce((n, s) => n + s.open, 0))]]} />
 
       {data === undefined ? (
-        <p className="mt-8 text-muted">Loading warehouses…</p>
+        <WarehouseCardsSkeleton />
       ) : data.warehouses.length === 0 ? (
         <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted">No warehouses yet. Add the first one to start counting stock.</p>
       ) : (
         <ul className="mt-6 grid gap-4 md:grid-cols-2">
-          {data.warehouses.map((w) => {
+          {items?.map((w) => {
             const s = data.stats.get(w.id)!;
             return (
               <li key={w.id} className={cn("card p-5", !w.active && "opacity-75")}>
@@ -117,6 +122,7 @@ export default function Warehouses() {
                     </div>
                   ))}
                 </dl>
+                <p className="mt-3 text-sm text-muted">{s.last ? `Last stock activity ${formatDateTime(s.last)}` : "No stock activity yet"}</p>
                 {s.open > 0 && <p className="mt-3 flex items-center gap-1.5 text-sm text-terracotta"><TriangleAlert aria-hidden className="size-4" />{s.open} {s.open === 1 ? "transfer" : "transfers"} in progress</p>}
 
                 <div className="mt-4 flex flex-wrap gap-2 [&>button]:min-w-24">
@@ -131,6 +137,7 @@ export default function Warehouses() {
           })}
         </ul>
       )}
+      <Pager {...pager} />
 
       <ConfirmDialog open={form !== null} title={form?.id ? "Rename warehouse" : "Add warehouse"} confirmLabel={form?.id ? "Save" : "Add warehouse"} busy={busy} error={errors.form} onConfirm={() => void submit()} onClose={close}>
         <div className="space-y-3">

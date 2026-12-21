@@ -126,6 +126,24 @@ run("reset: unknown email sends nothing, wrong code fails, right code changes th
   await expect(a.finishReset("one@example.com", code, "x-another-password", bind)).rejects.toMatchObject({ status: 400 }); // code is single use
 });
 
+run("reset: a stranger cannot replace a waiting code, the owner can ask again, and a code works only once even in parallel", async () => {
+  const a = await A();
+  const email = "one@example.com";
+  const mine = await a.startReset(email);
+  await mine.send!();
+  const first = last();
+  const stranger = await a.startReset(email); // different browser: no cookie
+  expect(stranger.send).toBeUndefined(); // nothing is sent and nothing is replaced
+  expect(stranger.bind).not.toBe(mine.bind);
+  const again = await a.startReset(email, mine.bind); // the same browser asks again
+  expect(again.bind).toBe(mine.bind);
+  await again.send!();
+  const second = last();
+  expect(second).not.toBe(first);
+  const results = await Promise.allSettled([a.finishReset(email, second, "brand-new-password", mine.bind), a.finishReset(email, second, "brand-new-password", mine.bind)]);
+  expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+});
+
 run("re-issuing a code does not give back the wrong guesses already used", async () => {
   const a = await A();
   const first = (await a.startLogin("one@example.com", "brand-new-password")) as { bind: string };

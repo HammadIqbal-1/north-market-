@@ -1,8 +1,10 @@
 "use client";
 
+import { UserRowsSkeleton } from "@/components/ui/skeleton";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Plus } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -127,7 +129,7 @@ export default function Users() {
       )}
 
       {data === undefined ? (
-        <p className="mt-8 text-muted">Loading users…</p>
+        <UserRowsSkeleton />
       ) : data.users.length === 0 ? (
         <p className="mt-8 rounded-lg border border-dashed border-border p-8 text-center text-muted">No accounts on this device yet.</p>
       ) : (
@@ -143,7 +145,7 @@ export default function Users() {
                 <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-sand text-lg font-bold text-ink">{initials(u.name)}</span>
                 <div className="min-w-0 flex-1 basis-56">
                   <p className="flex flex-wrap items-center gap-2 font-semibold">
-                    {u.name}{u.id === me.id && <span className="text-sm font-normal text-muted">(you)</span>}
+                    <Link href={`/users/${u.id}`} className="hover:underline">{u.name}</Link>{u.id === me.id && <span className="text-sm font-normal text-muted">(you)</span>}
                     <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", u.role === "owner" ? "bg-ink text-sand" : "bg-sand text-ink")}>{ROLE_LABEL[u.role]}</span>
                   </p>
                   <p className="text-sm text-muted">{u.jobTitle ? `${u.jobTitle} · ` : ""}{u.email ?? u.username} · {u.role === "owner" ? "All warehouses" : u.warehouseIds.map(whName).join(", ")}</p>

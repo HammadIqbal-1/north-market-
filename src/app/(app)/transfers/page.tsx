@@ -1,5 +1,6 @@
 "use client";
 
+import { TransferRowsSkeleton } from "@/components/ui/skeleton";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowRight, Plus } from "lucide-react";
@@ -8,6 +9,7 @@ import { useState } from "react";
 import { SyncBadge } from "@/components/sync/sync-badge";
 import { TransferStatusBadge } from "@/components/transfers/transfer-status";
 import { ButtonLink } from "@/components/ui/button";
+import { Pager, usePaged } from "@/components/ui/pager";
 import { db } from "@/db/local-db";
 import { useCan } from "@/features/auth/session";
 import { useActiveWarehouse } from "@/features/inventory/use-active-warehouse";
@@ -27,6 +29,8 @@ export default function Transfers() {
   const outgoing = transfers?.filter((t) => t.sourceId === active?.id) ?? [];
   const toReceive = incoming.filter((t) => t.status === "dispatched").length;
   const rows = tab === "incoming" ? incoming : tab === "outgoing" ? outgoing : transfers;
+
+  const { items, pager } = usePaged(rows, tab + active?.id);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -50,12 +54,12 @@ export default function Transfers() {
       </div>}
 
       {rows === undefined ? (
-        <p className="mt-8 text-muted">Loading transfers…</p>
+        <TransferRowsSkeleton />
       ) : rows.length === 0 ? (
         <p className="mt-8 text-muted">{tab === "all" ? "No transfers yet. Start one to move stock between warehouses." : `No ${tab} transfers for ${active?.name ?? "this warehouse"}.`}</p>
       ) : (
         <ul className="mt-4 divide-y divide-border overflow-hidden card">
-          {rows.map((t) => {
+          {items?.map((t) => {
             const units = t.lines.reduce((n, l) => n + l.quantity, 0);
             return (
               <li key={t.id}>
@@ -77,6 +81,7 @@ export default function Transfers() {
           })}
         </ul>
       )}
+      <Pager {...pager} />
     </div>
   );
 }

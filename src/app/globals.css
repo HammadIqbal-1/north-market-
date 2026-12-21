@@ -5,7 +5,7 @@
 
 /* The North Stock palette: midnight navy, ice, and one aurora mint for action and highlight. Semantic tokens only; components never use raw hex.
    Token names are historical: ink = main text/primary, sand = tint, coral = the mint accent, maple = alert red, sage = positive teal. */
-:root {
+:root, .light {
   --ink: #0b1b2e;
   --maple: #d23f3f;
   --sand: #e4ebf4;

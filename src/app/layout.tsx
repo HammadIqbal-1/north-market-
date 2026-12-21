@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   title: { default: "The North Stock", template: "%s · The North Stock" },
   description: "Offline-first stock control for your warehouses.",
   appleWebApp: { capable: true, title: "The North Stock", statusBarStyle: "black-translucent" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  icons: { icon: [{ url: "/brand/north-mark.svg", type: "image/svg+xml" }, { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = { themeColor: "#0B1B2E", width: "device-width", initialScale: 1 };

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 /** The dark band every screen opens with: title, one line of context, actions, and optionally the key numbers. */
 export function PageHero({ title, subtitle, back, lead, actions, stats, children }: {
   title: ReactNode; subtitle?: ReactNode; back?: ReactNode; lead?: ReactNode; actions?: ReactNode;
-  stats?: [string, string | undefined][]; children?: ReactNode;
+  stats?: [ReactNode, ReactNode][]; children?: ReactNode;
 }) {
   return (
     <header className="dash-hero p-5 md:p-8">
@@ -21,8 +21,8 @@ export function PageHero({ title, subtitle, back, lead, actions, stats, children
       {children && <div className="relative mt-4">{children}</div>}
       {stats && (
         <dl className="relative mt-6 flex flex-wrap gap-x-10 gap-y-3 border-t border-chrome-foreground/20 pt-5">
-          {stats.map(([label, value]) => (
-            <div key={label}><dt className="text-sm opacity-70">{label}</dt><dd className="text-2xl font-extrabold tabular-nums md:text-3xl">{value ?? "–"}</dd></div>
+          {stats.map(([label, value], i) => (
+            <div key={i}><dt className="text-sm opacity-70">{label}</dt><dd className="text-2xl font-extrabold tabular-nums md:text-3xl">{value ?? "–"}</dd></div>
           ))}
         </dl>
       )}
