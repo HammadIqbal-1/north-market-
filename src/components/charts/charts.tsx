@@ -21,7 +21,7 @@ export const TONES = [
 const fmtDay = (ts: number) => new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric" }).format(ts);
 
 /** Pairs of bars per day. Point at a day for its numbers; the legend switches a series on or off. */
-export function Columns({ data, aLabel, bLabel }: { data: { day: number; a: number; b: number }[]; aLabel: string; bLabel: string }) {
+export function Columns({ data, aLabel, bLabel, fmt = String }: { data: { day: number; a: number; b: number }[]; aLabel: string; bLabel: string; fmt?: (n: number) => string }) {
   const [active, setActive] = useState<number | null>(null);
   const [off, setOff] = useState({ a: false, b: false });
   const shown = data.map((d) => ({ ...d, a: off.a ? 0 : d.a, b: off.b ? 0 : d.b }));
@@ -33,21 +33,21 @@ export function Columns({ data, aLabel, bLabel }: { data: { day: number; a: numb
     <figure onMouseLeave={() => setActive(null)}>
       <p aria-live="polite" className="mb-3 min-h-6 text-sm">
         {day ? (
-          <><b>{fmtDay(day.day)}</b> · {aLabel} <b className="tabular-nums">{day.a}</b> · {bLabel} <b className="tabular-nums">{day.b}</b></>
+          <><b>{fmtDay(day.day)}</b> · {aLabel} <b className="tabular-nums">{fmt(day.a)}</b> · {bLabel} <b className="tabular-nums">{fmt(day.b)}</b></>
         ) : (
           <span className="text-muted">Point at a day for its numbers.</span>
         )}
       </p>
-      <div className="relative ml-8">
+      <div className="relative ml-14">
         {[0, 0.5, 1].map((f) => (
           <div key={f} className="absolute inset-x-0 border-t border-border" style={{ bottom: `${f * 100}%` }}>
-            <span className="absolute -top-2.5 -left-8 w-6 text-right text-xs tabular-nums text-muted">{top * f}</span>
+            <span className="absolute -top-2.5 -left-14 w-12 text-right text-xs tabular-nums text-muted">{fmt(top * f)}</span>
           </div>
         ))}
         <div role="group" aria-label={`${aLabel} and ${bLabel} per day`} className="relative flex h-44 items-end gap-[3px]">
           {shown.map((d, i) => (
             <button
-              key={d.day} type="button" aria-label={`${fmtDay(d.day)}: ${data[i].a} ${aLabel.toLowerCase()}, ${data[i].b} ${bLabel.toLowerCase()}`}
+              key={d.day} type="button" aria-label={`${fmtDay(d.day)}: ${fmt(data[i].a)} ${aLabel.toLowerCase()}, ${fmt(data[i].b)} ${bLabel.toLowerCase()}`}
               onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} onBlur={() => setActive(null)} onClick={() => setActive(active === i ? null : i)}
               className={cn("flex h-full min-w-0 flex-1 cursor-pointer items-end justify-center gap-px rounded-sm transition-colors", active === i && "bg-ink/10")}
             >
@@ -57,12 +57,12 @@ export function Columns({ data, aLabel, bLabel }: { data: { day: number; a: numb
           ))}
         </div>
       </div>
-      <div className="mt-1.5 ml-8 flex justify-between text-xs text-muted"><span>{new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric" }).format(data[0].day)}</span><span>Today</span></div>
+      <div className="mt-1.5 ml-14 flex justify-between text-xs text-muted"><span>{new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric" }).format(data[0].day)}</span><span>Today</span></div>
       <figcaption className="mt-3 flex flex-wrap gap-2 text-sm">
         {([["a", aLabel, "bg-sage"], ["b", bLabel, "bg-coral"]] as const).map(([k, label, bg]) => (
           <button key={k} type="button" aria-pressed={!off[k]} onClick={() => setOff({ ...off, [k]: !off[k] })}
             className={cn("flex min-h-9 items-center gap-2 rounded-full border border-border px-3", off[k] ? "text-muted line-through" : "bg-surface")}>
-            <i className={cn("size-3 rounded-sm", bg, off[k] && "opacity-30")} />{label} <b className="tabular-nums">{sum(k)}</b>
+            <i className={cn("size-3 rounded-sm", bg, off[k] && "opacity-30")} />{label} <b className="tabular-nums">{fmt(sum(k))}</b>
           </button>
         ))}
       </figcaption>
