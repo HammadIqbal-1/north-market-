@@ -70,7 +70,7 @@ export default function ProductDetail() {
 
       <section aria-labelledby="details">
         <h2 id="details" className="pb-2 text-lg font-bold">Details</h2>
-        <ProductForm product={product} readOnly={!canEdit} hideCost={!seeCost} />
+        <ProductForm key={product.id} product={product} readOnly={!canEdit} hideCost={!seeCost} />
       </section>
 
       {canEdit && <section aria-labelledby="history">

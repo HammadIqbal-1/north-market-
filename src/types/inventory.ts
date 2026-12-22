@@ -150,6 +150,9 @@ export interface TransferCommand {
   at: number;
 }
 
+/** The product fields the server holds. */
+export type ProductField = "name" | "sku" | "barcode" | "category" | "purchasePrice" | "sellingPrice" | "reorderLevel" | "active";
+
 /** Durable outbox: written in the same IndexedDB transaction as the change it describes. */
 export type OutboxItem = {
   transactionId: string;
@@ -158,4 +161,4 @@ export type OutboxItem = {
   nextAttemptAt: number;
   lastError?: string;
   createdAt: number;
-} & ({ kind: "movement"; payload: StockMovement } | { kind: "product"; payload: Product } | { kind: "warehouse"; payload: Warehouse } | { kind: "user"; payload: AppUser } | { kind: "bill"; payload: Bill } | { kind: "return"; payload: SalesReturn } | { kind: "transfer"; payload: TransferCommand });
+} & ({ kind: "movement"; payload: StockMovement } | { kind: "product"; payload: Product; /** An edit: only these go to the server. Absent for a new product. */ changed?: ProductField[] } | { kind: "warehouse"; payload: Warehouse } | { kind: "user"; payload: AppUser } | { kind: "bill"; payload: Bill } | { kind: "return"; payload: SalesReturn } | { kind: "transfer"; payload: TransferCommand });

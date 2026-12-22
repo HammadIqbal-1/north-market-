@@ -25,6 +25,8 @@ export function ProductForm({ product, readOnly = false, hideCost = false, categ
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  // What the inputs started from. A sync can change `product` while the form is open; saving must not put these old values back.
+  const [opened, setOpened] = useState(product);
   const [barcode, setBarcode] = useState(product?.barcode ?? "");
   const [camera, setCamera] = useState(false);
   const cameraSupported = useCameraSupported();
@@ -62,9 +64,10 @@ export function ProductForm({ product, readOnly = false, hideCost = false, categ
     setSaving(true);
     try {
       const saved = product
-        ? await saveProduct(parsed.data, product.id, photo?.blob)
+        ? await saveProduct(parsed.data, product.id, photo?.blob, opened)
         : await createProductWithStock(parsed.data, userId, warehouse ? { warehouseId: warehouse.id, quantity } : undefined, photo?.blob);
-      if (product) setSaved(true);
+      // The inputs still hold what was submitted, so that is what the next save compares with.
+      if (product) { setOpened({ ...product, ...parsed.data }); setSaved(true); }
       else router.replace(`/products/${saved.id}`);
     } catch (err) {
       setErrors(err instanceof DuplicateSkuError ? { sku: err.message } : err instanceof DuplicateBarcodeError ? { barcode: err.message } : { form: "Couldn't save on this device. Try again." });

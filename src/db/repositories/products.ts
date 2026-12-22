@@ -1,7 +1,7 @@
 import { db } from "@/db/local-db";
 import { applyMovement } from "./movements";
 import { generateInternalEan } from "@/lib/ean13";
-import type { Product } from "@/types/inventory";
+import type { OutboxItem, Product, ProductField } from "@/types/inventory";
 import type { ProductInput } from "@/lib/validation/product";
 
 export class DuplicateBarcodeError extends Error {
@@ -16,28 +16,60 @@ export class DuplicateSkuError extends Error {
   }
 }
 
-/** Creates or updates a product and queues it for sync in one IndexedDB transaction. */
-/** `image`: undefined keeps the current photo, null removes it, a Blob replaces it. */
-export async function saveProduct(input: ProductInput, id?: string, image?: Blob | null): Promise<Product> {
+/** The product fields the server holds. */
+export const SYNCED: ProductField[] = ["name", "sku", "barcode", "category", "purchasePrice", "sellingPrice", "reorderLevel", "active"];
+
+/**
+ * Creates or updates a product and queues it for sync in one IndexedDB transaction.
+ * `image`: undefined keeps the current photo, null removes it, a Blob replaces it.
+ * `opened`: the product as the edit form first showed it. A sync may have changed the row since, and only what the person
+ * actually edited may be written over it.
+ */
+export async function saveProduct(input: ProductInput, id?: string, image?: Blob | null, opened?: Pick<Product, ProductField>): Promise<Product> {
   return db.transaction("rw", db.products, db.outbox, async () => {
-    const clash = await db.products.where("sku").equals(input.sku).first();
+    const current = id ? await db.products.get(id) : undefined;
+    const before = opened ?? current;
+    const edited = before ? SYNCED.filter((k) => before[k] !== input[k]) : [];
+    const now = Date.now();
+    const photo = image === undefined ? current?.image : (image ?? undefined);
+    const product: Product = current
+      ? { ...current, ...(Object.fromEntries(edited.map((k) => [k, input[k]])) as Partial<Product>), image: photo, updatedAt: now }
+      : { ...input, id: id ?? crypto.randomUUID(), image: photo, updatedAt: now };
+
+    const clash = await db.products.where("sku").equals(product.sku).first();
     if (clash && clash.id !== id) throw new DuplicateSkuError();
     // One barcode, one product — otherwise a scan is ambiguous.
-    const bc = input.barcode ? await db.products.where("barcode").equals(input.barcode).first() : undefined;
+    const bc = product.barcode ? await db.products.where("barcode").equals(product.barcode).first() : undefined;
     if (bc && bc.id !== id) throw new DuplicateBarcodeError();
-    const now = Date.now();
-    const photo = image === undefined ? (id ? (await db.products.get(id))?.image : undefined) : (image ?? undefined);
-    const product: Product = { ...input, id: id ?? crypto.randomUUID(), image: photo, updatedAt: now };
     await db.products.put(product);
-    await db.outbox.add({
+
+    // A new product goes to the server whole. An edit sends only what changed, so it can't undo a newer change made elsewhere.
+    let changed: ProductField[] | undefined;
+    let createdAt = now;
+    if (current) {
+      const queued = (await db.outbox.toArray()).flatMap((i) => (i.kind === "product" && i.payload.id === id ? [i] : []));
+      // Strictly after what is queued, even if the clock repeats or moves back: the order of edits decides which value wins.
+      createdAt = Math.max(now, ...queued.map((i) => i.createdAt + 1));
+      // Edits the server refused are replaced by this one, which carries their fields too.
+      const refused = queued.filter((i) => i.state === "failed");
+      // While a whole product is still queued or refused, the server may not have it yet, so this one goes whole as well.
+      if (queued.every((i) => i.changed)) {
+        changed = [...new Set([...edited, ...refused.flatMap((i) => i.changed!)])];
+        if (changed.length === 0) return product;
+      }
+      await db.outbox.bulkDelete(refused.map((i) => i.transactionId));
+    }
+    const item: OutboxItem = {
+      changed,
       transactionId: crypto.randomUUID(),
       kind: "product",
       payload: product,
       state: "pending",
       attempts: 0,
       nextAttemptAt: now,
-      createdAt: now,
-    });
+      createdAt,
+    };
+    await db.outbox.add(item);
     return product;
   });
 }

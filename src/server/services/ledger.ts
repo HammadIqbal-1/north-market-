@@ -4,7 +4,7 @@ import { AuthError } from "../auth";
 import { audit, nextNo, nextSeq } from "../ledger-base";
 import { BillModel, MovementModel, ProductModel, ReceiptModel, ReturnModel, StockModel, TransferModel, WarehouseModel } from "../models";
 import { canUseWarehouse, type Me } from "../session";
-import { saveProduct, saveWarehouse } from "./catalogue";
+import { patchProduct, saveProduct, saveWarehouse } from "./catalogue";
 
 type S = ClientSession;
 /** A business "no" (not enough stock, not allowed...). The command is answered `rejected`, nothing is applied, the batch carries on. */
@@ -159,7 +159,10 @@ async function dispatch(me: Me, dev: string, cmd: Command, s: S) {
       case "bill": return await doBill(me, dev, cmd, s);
       case "return": return await doReturn(me, dev, cmd, s);
       case "transfer": return await doTransfer(me, dev, cmd, s);
-      case "product": await saveProduct(me, cmd.payload, "upsert", s); return;
+      case "product":
+        if ("changes" in cmd.payload) await patchProduct(me, cmd.payload, s);
+        else await saveProduct(me, cmd.payload, "upsert", s);
+        return;
       case "warehouse": await saveWarehouse(me, cmd.payload, "upsert", s); return;
     }
   } catch (e) {

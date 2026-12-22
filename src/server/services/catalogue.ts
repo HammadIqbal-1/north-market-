@@ -1,5 +1,5 @@
 import type { ClientSession } from "mongoose";
-import type { ProductWire, WarehouseWire } from "@/lib/validation/sync";
+import type { ProductPatch, ProductWire, WarehouseWire } from "@/lib/validation/sync";
 import type { Role } from "@/types/inventory";
 import { AuthError } from "../auth";
 import { audit, nextSeq } from "../ledger-base";
@@ -49,6 +49,18 @@ export async function saveProduct(me: Me, input: ProductWire, mode: Mode, sessio
     if ((cur.active ?? true) !== input.active) await audit(session, me.id, "product.active", "product", id, { active: input.active });
   }
   return toWireProduct((await ProductModel.findById(id).session(session).lean<ProductDoc>())!, me.role);
+}
+
+/** Lays the changed fields over what the server holds now, then saves through the same rules as any other update. */
+export async function patchProduct(me: Me, { id, changes }: ProductPatch, session: ClientSession | null) {
+  ownerOnly(me);
+  const cur = await ProductModel.findById(id).session(session).lean<ProductDoc>();
+  if (!cur) throw new AuthError(404, "Product not found.");
+  const { barcode, ...next } = {
+    name: cur.name, sku: cur.sku, barcode: cur.barcode, category: cur.category ?? "", purchasePrice: cur.purchasePrice,
+    sellingPrice: cur.sellingPrice, reorderLevel: cur.reorderLevel ?? 0, active: cur.active ?? true, ...changes,
+  };
+  return saveProduct(me, { id, ...next, ...(barcode ? { barcode } : {}) }, "update", session);
 }
 
 export async function listWarehouses(me: Me) {

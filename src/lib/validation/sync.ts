@@ -35,10 +35,14 @@ const transfer = z.object({
   lines: z.array(z.object(lineBase).strict()).min(1).max(200),
 }).strict();
 
-export const productWire = z.object({
-  id, name: text(120), sku: text(40), barcode: z.string().trim().min(1).max(64).optional(), category: text(60),
+const barcode = z.string().trim().min(1).max(64);
+const productFields = {
+  name: text(120), sku: text(40), barcode: barcode.optional(), category: text(60),
   purchasePrice: money, sellingPrice: money, reorderLevel: z.number().int().min(0).max(1_000_000), active: z.boolean(),
-}).strict();
+};
+export const productWire = z.object({ id, ...productFields }).strict();
+/** An offline edit: only the fields that changed. A null barcode removes it. */
+const productPatch = z.object({ id, changes: z.object({ ...productFields, barcode: barcode.nullable() }).partial().strict() }).strict();
 
 export const warehouseWire = z.object({ id, name: text(40), code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,6}$/), active: z.boolean() }).strict();
 
@@ -48,13 +52,14 @@ const wrap = <K extends string, P extends z.ZodType>(kind: K, payload: P) =>
 // Users are not here: they change only through the online, owner-only /api/users routes.
 export const commandSchema = z.discriminatedUnion("kind", [
   wrap("movement", movement), wrap("bill", bill), wrap("return", salesReturn),
-  wrap("transfer", transfer), wrap("product", productWire), wrap("warehouse", warehouseWire),
+  wrap("transfer", transfer), wrap("product", z.union([productWire, productPatch])), wrap("warehouse", warehouseWire),
 ]);
 
 export const pushBodySchema = z.object({ deviceId: id, items: z.array(commandSchema).min(1).max(50) }).strict();
 
 export type Command = z.infer<typeof commandSchema>;
 export type ProductWire = z.infer<typeof productWire>;
+export type ProductPatch = z.infer<typeof productPatch>;
 export type WarehouseWire = z.infer<typeof warehouseWire>;
 export type PushBody = z.infer<typeof pushBodySchema>;
 export interface PushResult { transactionId: string; status: "accepted" | "rejected"; reason?: string }

@@ -1,4 +1,5 @@
 import { db } from "@/db/local-db";
+import { SYNCED } from "@/db/repositories/products";
 import { HttpError, OfflineError, pullPage, pushBatch, type PullResponse } from "@/lib/api/sync";
 import type { Command } from "@/lib/validation/sync";
 import type { AppUser, OutboxItem, Product, SyncState } from "@/types/inventory";
@@ -34,6 +35,8 @@ export function toCommand(item: OutboxItem): Command | null {
     }
     case "product": {
       const p = item.payload;
+      // null tells the server a barcode was removed; leaving a key out means "not changed".
+      if (item.changed) return { kind: "product", ...base, payload: { id: p.id, changes: Object.fromEntries(item.changed.map((k) => [k, k === "barcode" ? (p.barcode ?? null) : p[k]])) } };
       return { kind: "product", ...base, payload: { id: p.id, name: p.name, sku: p.sku, ...(p.barcode ? { barcode: p.barcode } : {}), category: p.category, purchasePrice: p.purchasePrice, sellingPrice: p.sellingPrice, reorderLevel: p.reorderLevel, active: p.active } };
     }
     case "warehouse": {
@@ -82,9 +85,45 @@ async function release(items: OutboxItem[], bump: boolean) {
     await markEntity(item, "pending");
   }
 }
+type ProductItem = Extract<OutboxItem, { kind: "product" }>;
+/** Oldest first. */
+const productItems = async (productId: string): Promise<ProductItem[]> =>
+  (await db.outbox.toArray()).flatMap((i) => (i.kind === "product" && i.payload.id === productId ? [i] : [])).sort((a, b) => a.createdAt - b.createdAt);
+const setChanged = (item: ProductItem, changed: ProductItem["changed"]) => db.outbox.update(item.transactionId, { changed } as Partial<OutboxItem>);
+
+/**
+ * A refused product change moves into a newer one still waiting to be sent; with none, it takes over any older refused ones.
+ * Either way one entry holds every field, so nothing is left stuck behind a later save.
+ */
+async function foldRefused(transactionId: string, productId: string) {
+  await db.transaction("rw", db.outbox, async () => {
+    const all = await productItems(productId);
+    const refused = all.find((i) => i.transactionId === transactionId);
+    if (!refused) return;
+    const into = all.findLast((i) => i.state === "pending" && i.createdAt >= refused.createdAt) ?? refused;
+    const old = all.filter((i) => i.state === "failed" && i.transactionId !== into.transactionId);
+    if (old.length === 0) return;
+    const merged = [...old, into];
+    // If any of them was a whole product, the server may not have it yet, so the result stays whole.
+    await setChanged(into, merged.every((i) => i.changed) ? [...new Set(merged.flatMap((i) => i.changed!))] : undefined);
+    await db.outbox.bulkDelete(old.map((i) => i.transactionId));
+  });
+}
+
+/** The server now has this whole product: an earlier refused try is dead, and anything saved after it is an ordinary edit. */
+async function settleWhole(sent: ProductItem) {
+  await db.transaction("rw", db.outbox, async () => {
+    for (const i of await productItems(sent.payload.id)) {
+      if (i.state === "failed" && i.createdAt <= sent.createdAt) await db.outbox.delete(i.transactionId);
+      else if (!i.changed && i.createdAt >= sent.createdAt) await setChanged(i, SYNCED.filter((k) => i.payload[k] !== sent.payload[k]));
+    }
+  });
+}
+
 async function fail(item: OutboxItem, reason: string) {
   await db.outbox.update(item.transactionId, { state: "failed", lastError: reason });
   await markEntity(item, "failed");
+  if (item.kind === "product") await foldRefused(item.transactionId, item.payload.id);
 }
 
 async function sendBatch(items: OutboxItem[]): Promise<SyncOutcome> {
@@ -96,7 +135,11 @@ async function sendBatch(items: OutboxItem[]): Promise<SyncOutcome> {
     for (const item of items) {
       const r = answers.get(item.transactionId);
       if (!r) await release([item], true);
-      else if (r.status === "accepted") { await markEntity(item, "synced"); await db.outbox.delete(item.transactionId); }
+      else if (r.status === "accepted") {
+        await markEntity(item, "synced");
+        await db.outbox.delete(item.transactionId);
+        if (item.kind === "product" && !item.changed) await settleWhole(item);
+      }
       else await fail(item, r.reason ?? "The server refused this change.");
     }
     return "ok";
@@ -124,11 +167,22 @@ export function pushOutbox(): Promise<SyncOutcome> {
   return (pushing ??= pushAll().finally(() => { pushing = null; }));
 }
 
+/**
+ * A product's edits go one at a time, oldest first: a later one waits while an earlier one is being sent (here or in another tab)
+ * or is waiting to retry. So a refused edit can still fold into the next, and an old value never lands after a newer one.
+ */
+async function inTurn(due: OutboxItem[]): Promise<OutboxItem[]> {
+  const first = new Map<string, OutboxItem>();
+  for (const i of (await db.outbox.where("state").anyOf("pending", "syncing").toArray()).sort((a, b) => a.createdAt - b.createdAt))
+    if (i.kind === "product" && !first.has(i.payload.id)) first.set(i.payload.id, i);
+  return due.filter((i) => i.kind !== "product" || first.get(i.payload.id)?.transactionId === i.transactionId);
+}
+
 async function pushAll(): Promise<SyncOutcome> {
   await db.outbox.filter((i) => i.kind === "user").delete(); // kind is not indexed
   for (;;) {
     const now = Date.now();
-    const due = (await db.outbox.where("state").equals("pending").and((i) => i.nextAttemptAt <= now).sortBy("createdAt")).slice(0, BATCH);
+    const due = (await inTurn(await db.outbox.where("state").equals("pending").and((i) => i.nextAttemptAt <= now).sortBy("createdAt"))).slice(0, BATCH);
     if (due.length === 0) return "ok";
     const bad = due.filter((i) => toCommand(i) === null);
     for (const item of bad) await fail(item, "This kind of change can't be sent from this device.");
@@ -143,7 +197,7 @@ const unseq = <T extends { seq: number }>(row: T): Omit<T, "seq"> => { const { s
 const key = (productId: string, warehouseId: string) => `${productId}|${warehouseId}`;
 
 /** Stock keys that still have an unsent local change, so the server's older balance does not undo it. */
-function dirtyStock(waiting: OutboxItem[]): Set<string> {
+export function dirtyStock(waiting: OutboxItem[]): Set<string> {
   const keys = new Set<string>();
   for (const i of waiting) {
     if (i.kind === "movement") keys.add(key(i.payload.productId, i.payload.warehouseId));
@@ -158,20 +212,35 @@ function dirtyStock(waiting: OutboxItem[]): Set<string> {
   return keys;
 }
 
-/** Folds one pull page into the local database. The server is the truth, except where this device has a change it has not sent yet. */
-async function merge(res: PullResponse) {
-  await db.transaction("rw", [db.products, db.warehouses, db.stock, db.movements, db.bills, db.returns, db.transfers, db.users, db.outbox, db.meta], async () => {
+const generation = async () => (await db.meta.get("generation"))?.value;
+
+/** The next pull starts from the beginning, and an answer to one already in flight (this tab or another) is thrown away. */
+export async function restartPull() {
+  await db.meta.delete("cursor");
+  await db.meta.put({ key: "generation", value: crypto.randomUUID() });
+}
+
+/**
+ * Folds one pull page into the local database. The server is the truth, except where this device has a change it has not sent
+ * yet. False = the page was asked for before a restart, and nothing was written.
+ */
+async function merge(res: PullResponse, askedIn: unknown) {
+  return db.transaction("rw", [db.products, db.warehouses, db.stock, db.movements, db.bills, db.returns, db.transfers, db.users, db.outbox, db.meta], async () => {
+    if ((await generation()) !== askedIn) return false;
     const open = await db.outbox.where("state").anyOf("pending", "syncing", "failed").toArray();
     const mine = (kind: OutboxItem["kind"]) => new Set(open.filter((i) => i.kind === kind).map((i) => (i.payload as { id?: string }).id).filter(Boolean) as string[]);
     const dirtyProducts = mine("product"), dirtyWarehouses = mine("warehouse");
     const dirtyKeys = dirtyStock(open.filter((i) => i.state !== "failed"));
 
     for (const p of res.products) {
-      if (dirtyProducts.has(p.id)) continue;
-      const clash = await db.products.where("sku").equals(p.sku).first();
-      if (clash && clash.id !== p.id) { if (dirtyProducts.has(clash.id)) continue; await db.products.delete(clash.id); }
+      const waiting = open.flatMap((i) => (i.kind === "product" && i.payload.id === p.id ? [i] : []));
+      if (waiting.some((i) => !i.changed)) continue; // a whole product is still waiting: this device's copy stands
       const local = await db.products.get(p.id);
       const next: Product = { id: p.id, name: p.name, sku: p.sku, barcode: p.barcode, category: p.category, purchasePrice: p.purchasePrice ?? 0, sellingPrice: p.sellingPrice, reorderLevel: p.reorderLevel, active: p.active, image: local?.image, updatedAt: Date.now() };
+      // Only the fields with an unsent edit keep this device's value; the rest follow the server.
+      if (local) for (const k of waiting.flatMap((i) => i.changed!)) Object.assign(next, { [k]: local[k] });
+      const clash = await db.products.where("sku").equals(next.sku).first();
+      if (clash && clash.id !== p.id) { if (dirtyProducts.has(clash.id)) continue; await db.products.delete(clash.id); }
       await db.products.put(next);
     }
     for (const w of res.warehouses) if (!dirtyWarehouses.has(w.id)) await db.warehouses.put({ id: w.id, name: w.name, code: w.code, active: w.active });
@@ -194,15 +263,17 @@ async function merge(res: PullResponse) {
     if (res.userIds) { const keep = new Set(res.userIds); for (const id of await db.users.toCollection().primaryKeys()) if (!keep.has(id)) await db.users.delete(id); }
     const prev = ((await db.meta.get("cursor"))?.value as number | undefined) ?? 0;
     await db.meta.put({ key: "cursor", value: Math.max(prev, res.cursor) });
+    return true;
   });
 }
 
 export async function pullChanges(): Promise<SyncOutcome> {
+  const askedIn = await generation(); // read before the cursor, so a restart in between is noticed
   let cursor = Math.max(0, (((await db.meta.get("cursor"))?.value as number | undefined) ?? 0) - OVERLAP);
   try {
     for (let page = 0; page < 1000; page++) {
       const res = await pullPage(cursor);
-      await merge(res);
+      if (!(await merge(res, askedIn))) return pullChanges();
       cursor = res.cursor;
       if (!res.hasMore) break;
     }
@@ -249,6 +320,11 @@ export async function retryFailed() {
 export async function discardFailed(transactionId: string) {
   const item = await db.outbox.get(transactionId);
   if (!item || item.state !== "failed") return;
+  // A refused edit: drop only the edit. The product stays, and a pull from the start puts the server's values back.
+  if (item.kind === "product" && item.changed) {
+    await db.transaction("rw", db.outbox, db.meta, async () => { await db.outbox.delete(transactionId); await restartPull(); });
+    return;
+  }
   if (item.kind !== "warehouse" && item.kind !== "product") throw new Error("This kind of change can't be discarded. Fix the cause, then retry it.");
   const key = item.payload.id;
   const field = item.kind === "warehouse" ? "warehouseId" : "productId";
