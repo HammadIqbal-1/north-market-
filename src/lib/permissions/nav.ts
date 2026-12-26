@@ -43,7 +43,7 @@ export const navFor = (role: Role) =>
   NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.roles.includes(role)) })).filter((g) => g.items.length);
 
 /** Screens inside a nav section that need more than the section itself. */
-const EXTRA: { prefix: string; roles: Role[] }[] = [{ prefix: "/inventory/movements", roles: admin }, { prefix: "/transfers/new", roles: admin }];
+const EXTRA: { prefix: string; roles: Role[] }[] = [{ prefix: "/inventory/movements", roles: admin }, { prefix: "/transfers/new", roles: admin }, { prefix: "/notifications", roles: ["warehouse"] }];
 
 /** Where a role starts, and where it is sent when it opens a screen it may not use. */
 export const homeFor = (role: Role) => navFor(role)[0].items[0].href;

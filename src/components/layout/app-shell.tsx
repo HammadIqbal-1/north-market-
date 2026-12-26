@@ -8,6 +8,7 @@ import { BottomNav } from "@/components/navigation/bottom-nav";
 import { Sidebar } from "@/components/navigation/sidebar";
 import { StatusPill } from "@/components/sync/status-pill";
 import { signIn, signOut, useSession, useSignedIn } from "@/features/auth/session";
+import { NotificationBell } from "@/components/navigation/notification-bell";
 import { useSync } from "@/features/sync/use-sync";
 import { fetchMe, logout } from "@/lib/api/auth";
 import { adoptAccount } from "@/db/repositories/users";
@@ -68,6 +69,7 @@ export function AppShell({ children, initialRole }: { children: ReactNode; initi
           <WarehouseSwitcher />
           <div className="ml-auto flex items-center gap-3">
             <StatusPill />
+            {role === "warehouse" && <NotificationBell />}
             <span className="hidden text-sm font-medium text-muted lg:block">{name}</span>
           </div>
         </header>

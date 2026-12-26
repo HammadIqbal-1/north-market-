@@ -18,6 +18,7 @@ export function ReturnSlip({ ret, servedBy }: { ret: SalesReturn; servedBy: stri
         <p className="text-2xl font-extrabold tracking-tight tabular-nums">{ret.returnNo}</p>
         <p className="mt-1 text-[11px]">{formatDate(ret.clientCreatedAt)} · {formatTime(ret.clientCreatedAt)}</p>
         <p className="text-[11px] text-black/70">Against bill {ret.billNo} · served by {servedBy}</p>
+        {ret.decidedAt && <p className="text-[11px] text-black/70">Approved {formatDate(ret.decidedAt)} · {formatTime(ret.decidedAt)} by {ret.decidedByName ?? "an admin"}</p>}
       </div>
       <ul className={`mt-3 space-y-2 pt-3 ${rule}`}>
         {ret.lines.map((l) => (

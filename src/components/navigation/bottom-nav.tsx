@@ -2,6 +2,7 @@ import { Ellipsis } from "lucide-react";
 import { navFor } from "@/lib/permissions/nav";
 import type { Role } from "@/types/inventory";
 import { NavLink } from "./nav-link";
+import { RefundBadge } from "./refund-badge";
 
 /** Mobile tab bar: four labelled tabs + More. Always visible so people know where they are. */
 export function BottomNav({ role }: { role: Role }) {
@@ -17,7 +18,10 @@ export function BottomNav({ role }: { role: Role }) {
         </NavLink>
       ))}
       <NavLink href="/more" className={item} activeClassName={active}>
-        <Ellipsis aria-hidden className="size-6" />
+        <span className="relative">
+          <Ellipsis aria-hidden className="size-6" />
+          <RefundBadge className="absolute -top-2 left-4" />
+        </span>
         More
       </NavLink>
     </nav>

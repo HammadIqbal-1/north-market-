@@ -16,7 +16,7 @@ import { db } from "@/db/local-db";
 import { useSession } from "@/features/auth/session";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/permissions/permissions";
-import type { Bill } from "@/types/inventory";
+import { isApproved, type Bill } from "@/types/inventory";
 
 const DAY = 86_400_000;
 const RANGES = [["1", "Today"], ["7", "7 days"], ["30", "30 days"]] as const;
@@ -31,7 +31,7 @@ export default function UserDetail() {
   const data = useLiveQuery(async () => {
     const [user, bills, warehouses] = await Promise.all([db.users.get(id), db.bills.filter((b) => b.createdBy === id).toArray(), db.warehouses.toArray()]);
     const mine = new Set(bills.filter((b) => b.kind === "sale").map((b) => b.id));
-    const returns = (await db.returns.toArray()).filter((r) => mine.has(r.billId));
+    const returns = (await db.returns.toArray()).filter((r) => isApproved(r) && mine.has(r.billId));
     return { user, bills: bills.sort((a, b) => b.clientCreatedAt - a.clientCreatedAt), warehouses, returns };
   }, [id]);
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { isApproved } from "@/types/inventory";
 import { ReportsSkeleton } from "@/components/ui/route-skeletons";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -112,7 +113,7 @@ export default function Reports() {
     const sum = (k: string) => mine.filter((b) => b.kind === k).reduce((t, b) => ({ n: t.n + 1, total: t.total + b.total }), { n: 0, total: 0 });
     return { user: u, sales: sum("sale"), purchases: sum("purchase") };
   }).filter((r) => r.sales.n + r.purchases.n > 0).sort((a, b) => b.sales.total - a.sales.total);
-  const rets = returns.filter(inScope).sort((a, b) => b.clientCreatedAt - a.clientCreatedAt);
+  const rets = returns.filter((r) => isApproved(r) && inScope(r)).sort((a, b) => b.clientCreatedAt - a.clientCreatedAt);
   const reasons = Object.entries(Object.groupBy(rets, (r) => r.reason)).map(([k, v]) => ({ key: k, n: v!.length, total: v!.reduce((t, r) => t + r.total, 0) })).sort((a, b) => b.total - a.total);
   const q = search.trim().toLowerCase();
   const stockRows = rows.filter((r) => !q || r.product.name.toLowerCase().includes(q) || r.product.sku.toLowerCase().includes(q));

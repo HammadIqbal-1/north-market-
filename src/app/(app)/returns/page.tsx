@@ -2,9 +2,11 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { Printer } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavReset } from "@/components/navigation/nav-link";
 import { ReturnSlip } from "@/components/billing/return-slip";
+import { decidedLine, REASON_LABEL } from "@/components/billing/return-details";
+import { WaitingRefunds } from "@/components/billing/waiting-refunds";
 import { useCameraSupported } from "@/components/scan/camera-scanner";
 import { CameraScanner } from "@/components/scan/lazy-camera-scanner";
 import { ScanInput } from "@/components/scan/scan-input";
@@ -15,14 +17,16 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { inputClass } from "@/components/ui/field";
 import { PageHero } from "@/components/ui/page-hero";
 import { QtyStepper } from "@/components/ui/qty-stepper";
+import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { findSalesByNumber, recentReturns, recordReturn, returnedQuantities, returnStatsToday, ReturnTooManyError } from "@/db/repositories/returns";
 import { useSession } from "@/features/auth/session";
+import { syncNow } from "@/features/sync/engine";
 import { beep } from "@/lib/beep";
 import { formatDateTime, formatMoney, formatTotal } from "@/lib/format";
-import type { Bill, ReturnReason, SalesReturn } from "@/types/inventory";
+import { isApproved, type Bill, type ReturnReason, type ReturnStatus, type SalesReturn } from "@/types/inventory";
 
-const REASONS: [ReturnReason, string][] = [["changed_mind", "Changed their mind"], ["faulty", "Faulty"], ["wrong_item", "Wrong item"], ["other", "Other"]];
+const REASONS = Object.entries(REASON_LABEL) as [ReturnReason, string][];
 
 /** Scan a sales receipt → choose what comes back → stock returns to the warehouse it was sold from. */
 export default function Returns() {
@@ -40,11 +44,24 @@ export default function Returns() {
   useNavReset(useCallback(() => setSlip(null), []));
   const [camera, setCamera] = useState(false);
   const cameraSupported = useCameraSupported();
+  const needsApproval = role !== "owner";
+  // A request or its answer should show up while someone is looking at this screen.
+  useEffect(() => {
+    const check = () => { if (document.visibilityState === "visible") void syncNow().catch(() => undefined); };
+    check();
+    const every = setInterval(check, 30_000);
+    return () => clearInterval(every);
+  }, []);
   // Owners see every return; salesmen only those from warehouses they work in.
   const scope = role === "owner" ? undefined : warehouseIds;
   const recent = useLiveQuery(() => recentReturns(scope, Infinity), [role, warehouseIds]);
 
-  const { items, pager } = usePaged(recent);
+  // Requests and finished returns are kept apart. With nothing picked, what needs attention opens first.
+  const [picked, setTab] = useState<ReturnStatus | null>(null);
+  const counts = { requested: 0, approved: 0, rejected: 0 };
+  for (const r of recent ?? []) counts[r.status ?? "approved"]++;
+  const tab = picked ?? (counts.requested ? "requested" : "approved");
+  const { items, pager } = usePaged(recent?.filter((r) => (r.status ?? "approved") === tab), tab);
   const stats = useLiveQuery(() => returnStatsToday(scope), [role, warehouseIds]);
 
   const reset = () => { setBill(null); setQty({}); setFaulty(false); setReason("changed_mind"); setMessage(""); setConfirm(false); setChoices([]); };
@@ -58,9 +75,11 @@ export default function Returns() {
 
   async function onScan(code: string) {
     setSlip(null);
-    const found = (await findSalesByNumber(code)).filter((b) => role === "owner" || warehouseIds.includes(b.warehouseId));
+    const found = (await findSalesByNumber(code)).filter((b) => role === "owner" || (warehouseIds.includes(b.warehouseId) && b.createdBy === userId));
     reset();
-    if (found.length === 0) { beep(false); return setMessage(`No sales bill “${code}” for your warehouses on this device. Check the number, or sync first if it was sold on another computer.`); }
+    if (found.length === 0) { beep(false); return setMessage(needsApproval
+      ? `No sale of yours has the number “${code}” on this device. If a colleague sold it, they or an admin handle the return.`
+      : `No sales bill “${code}” on this device. Check the number, or sync first if it was sold on another computer.`); }
     // Bill numbers are only unique per computer, so a clash needs a human choice.
     if (found.length > 1) { beep(true); setChoices(found); return; }
     await open(found[0]);
@@ -75,7 +94,8 @@ export default function Returns() {
     if (!bill) return;
     setSaving(true);
     try {
-      setSlip(await recordReturn({ bill, lines: chosen.map((l) => ({ productId: l.productId, quantity: qty[l.productId] })), reason, restock: !faulty, userId }));
+      setSlip(await recordReturn({ bill, lines: chosen.map((l) => ({ productId: l.productId, quantity: qty[l.productId] })), reason, restock: !faulty, userId, needsApproval }));
+      setTab(needsApproval ? "requested" : "approved");
       reset();
     } catch (e) {
       setMessage(e instanceof ReturnTooManyError || e instanceof RangeError ? e.message : "Couldn't save on this device. Try again.");
@@ -86,16 +106,36 @@ export default function Returns() {
     }
   }
 
-  if (slip)
+  // The saved copy changes when the answer arrives, so show that one rather than what was saved first.
+  const shown = slip && (recent?.find((r) => r.id === slip.id) ?? slip);
+  if (shown && !isApproved(shown))
+    return (
+      <div className="mx-auto max-w-md">
+        <section aria-label="Refund request" className="card p-5">
+          <p className="text-sm text-muted">{shown.returnNo} · bill {shown.billNo}</p>
+          <p className="text-3xl font-extrabold tracking-tight tabular-nums">{formatMoney(shown.total)}</p>
+          <p role="status" className="mt-3 text-lg font-bold text-maple">{shown.status === "rejected" ? "Rejected. Don't give the money." : shown.sync === "failed" ? "The server refused this request. See Settings." : "Waiting for admin. Don't give the money yet."}</p>
+          {shown.decidedAt && <p className="mt-1 text-sm text-muted">{shown.status === "rejected" ? "Rejected" : "Approved"} {decidedLine(shown)}</p>}
+          {shown.decisionNote && <p className="mt-2 rounded-lg bg-sand p-3 text-sm"><b>Admin&apos;s note:</b> {shown.decisionNote}</p>}
+          <p className="mt-2"><SyncBadge state={shown.sync} /></p>
+          {shown.sync === "pending" && <p className="text-sm text-muted">It reaches the admin when you&apos;re connected.</p>}
+          <Button size="lg" variant="secondary" className="mt-4 w-full" onClick={() => setSlip(null)}>Back to returns</Button>
+        </section>
+      </div>
+    );
+
+  if (shown)
     return (
       <div className="mx-auto grid max-w-3xl gap-4 md:grid-cols-[22rem_1fr] md:items-start md:gap-8 print:block">
-        <ReturnSlip ret={slip} servedBy={slip.createdBy === userId ? name : "Staff"} />
+        <ReturnSlip ret={shown} servedBy={shown.createdBy === userId ? name : "Staff"} />
         <aside className="order-first card p-4 md:sticky md:top-0 md:order-none print:hidden">
-          <p className="text-sm text-muted">Return {slip.returnNo} · bill {slip.billNo}</p>
-          <p className="text-3xl font-extrabold tracking-tight tabular-nums">{formatMoney(slip.total)}</p>
+          <p className="text-sm text-muted">Return {shown.returnNo} · bill {shown.billNo}</p>
+          <p className="text-3xl font-extrabold tracking-tight tabular-nums">{formatMoney(shown.total)}</p>
           <p className="text-sm text-muted">to refund</p>
-          <p role="status" className="mt-2"><SyncBadge state={slip.sync} /></p>
-          <p className="mt-0.5 text-sm text-muted">{slip.restock ? "The pieces are back in stock on this device." : "Recorded as faulty. Stock was not changed."}</p>
+          <p role="status" className="mt-2"><SyncBadge state={shown.sync} /></p>
+          {shown.decidedAt && <p className="mt-1 text-sm font-medium">Approved {decidedLine(shown)}</p>}
+          {shown.decisionNote && <p className="mt-2 rounded-lg bg-sand p-3 text-sm"><b>Admin&apos;s note:</b> {shown.decisionNote}</p>}
+          <p className="mt-0.5 text-sm text-muted">{shown.restock ? "The pieces are back in stock on this device." : "Recorded as faulty. Stock was not changed."}</p>
           <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-1">
             <Button size="lg" onClick={() => window.print()}><Printer aria-hidden className="size-5" />Print slip</Button>
             <Button size="lg" variant="secondary" onClick={() => setSlip(null)}>New return</Button>
@@ -106,8 +146,8 @@ export default function Returns() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHero title="Returns" subtitle="Scan the customer's receipt to put returned items back in stock."
-        stats={[["Returns today", String(stats?.today ?? 0)], ["Refunded today", formatTotal(stats?.refunded ?? 0)], ["Pieces restocked today", String(stats?.pieces ?? 0)], ["All returns", String(stats?.all ?? 0)]]} />
+      <PageHero title="Returns" subtitle={needsApproval ? "Scan the customer's receipt to ask an admin for a refund." : "Scan the customer's receipt to put returned items back in stock."}
+        stats={[["Returns today", String(stats?.today ?? 0)], ["Refunded today", formatTotal(stats?.refunded ?? 0)], ["Pieces restocked today", String(stats?.pieces ?? 0)], ["Waiting for approval", String(counts.requested)]]} />
       <div className="mt-5">
         <ScanInput onScan={onScan} onCamera={cameraSupported ? () => setCamera(true) : undefined} label="Scan or type the bill number" submitLabel="Find" />
         <p role={message ? "alert" : "status"} className="mt-2 min-h-5 text-sm font-medium text-maple">{message}</p>
@@ -129,7 +169,7 @@ export default function Returns() {
 
       {bill && (
         <section aria-label="Bill" className="card mt-2 p-4 md:p-6">
-          <p className="text-sm text-muted">{bill.billNo} · {formatDateTime(bill.clientCreatedAt)}{bill.clientNo && bill.clientNo !== bill.billNo && <> · receipt label {bill.clientNo}</>}</p>
+          <p className="text-sm text-muted">{bill.billNo}{bill.customerName && ` · ${bill.customerName}`} · {formatDateTime(bill.clientCreatedAt)}{bill.clientNo && bill.clientNo !== bill.billNo && <> · receipt label {bill.clientNo}</>}</p>
           <ul className="mt-2 divide-y divide-border">
             {lines.map((l) => (
               <li key={l.productId} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
@@ -158,31 +198,37 @@ export default function Returns() {
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
             <p><span className="text-sm text-muted">Refund for {units} {units === 1 ? "piece" : "pieces"}</span><span className="block text-3xl font-extrabold tabular-nums">{formatMoney(refund)}</span></p>
-            <Button size="lg" disabled={units === 0} onClick={() => setConfirm(true)}>Return items</Button>
+            <Button size="lg" disabled={units === 0} onClick={() => setConfirm(true)}>{needsApproval ? "Ask for refund" : "Return items"}</Button>
           </div>
         </section>
       )}
 
-      {recent && recent.length > 0 && (
-        <section aria-label="Returns history" className="mt-8">
-          <h2 className="pb-2 text-sm text-muted">Returns history</h2>
-          <ul className="card divide-y divide-border">
-            {items?.map((r) => (
-              <li key={r.id}>
-                <button type="button" onClick={() => setSlip(r)} className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-sand/50">
-                  <span><b>{r.returnNo}</b> <span className="text-sm text-muted">· bill {r.billNo} · {formatDateTime(r.clientCreatedAt)}{r.restock ? "" : " · not restocked"}</span></span>
-                  <span className="font-semibold tabular-nums">{formatMoney(r.total)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <Pager {...pager} />
-        </section>
-      )}
+      <section aria-label="Returns list" className="mt-8">
+        <Segmented label="Show returns" value={tab} onChange={setTab} options={[["requested", `Waiting (${counts.requested})`], ["approved", "Approved"], ["rejected", "Rejected"]]} />
+        <div className="mt-3">
+          {tab === "requested" && !needsApproval && counts.requested > 0 ? <WaitingRefunds /> : !items?.length ? (
+            <p className="text-muted">{tab === "requested" ? "Nothing is waiting for approval." : tab === "approved" ? "No approved returns yet." : "No rejected requests."}</p>
+          ) : (
+            <>
+              <ul className="card divide-y divide-border overflow-hidden">
+                {items.map((r) => (
+                  <li key={r.id}>
+                    <button type="button" onClick={() => setSlip(r)} className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-sand/50">
+                      <span><b>{r.returnNo}</b> <span className="text-sm text-muted">· bill {r.billNo} · {formatDateTime(r.clientCreatedAt)}{r.restock ? "" : " · not restocked"}{r.decidedAt ? ` · ${r.status === "rejected" ? "rejected" : "approved"} ${formatDateTime(r.decidedAt)}` : ""}{r.status === "requested" && r.sync === "failed" ? " · refused, see Settings" : ""}{r.decisionNote ? ` · “${r.decisionNote}”` : ""}</span></span>
+                      <span className="font-semibold tabular-nums">{formatMoney(r.total)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <Pager {...pager} />
+            </>
+          )}
+        </div>
+      </section>
 
-      <ConfirmDialog open={confirm} title="Return these items?" confirmLabel="Return items" busy={saving} onConfirm={() => void submit()} onClose={() => setConfirm(false)}>
+      <ConfirmDialog open={confirm} title={needsApproval ? "Ask for this refund?" : "Return these items?"} confirmLabel={needsApproval ? "Send request" : "Return items"} busy={saving} onConfirm={() => void submit()} onClose={() => setConfirm(false)}>
         <p>{units} {units === 1 ? "piece" : "pieces"} from {bill?.billNo}. Refund {formatMoney(refund)}.</p>
-        <p className="mt-1 text-muted">{faulty ? "Stock will not change." : "The pieces go back into stock."}</p>
+        <p className="mt-1 text-muted">{needsApproval ? "Don't give the money until an admin approves it." : faulty ? "Stock will not change." : "The pieces go back into stock."}</p>
       </ConfirmDialog>
       <CameraScanner open={camera} onClose={() => setCamera(false)} onScan={(c) => { setCamera(false); void onScan(c); }} />
     </div>

@@ -3,6 +3,7 @@ import { AccountCard } from "@/components/layout/account-card";
 import { navFor } from "@/lib/permissions/nav";
 import type { Role } from "@/types/inventory";
 import { NavLink } from "./nav-link";
+import { RefundBadge } from "./refund-badge";
 
 /** Desktop navigation: one flat level inside labelled groups, nothing critical at the bottom. */
 export function Sidebar({ role }: { role: Role }) {
@@ -25,6 +26,7 @@ export function Sidebar({ role }: { role: Role }) {
                   >
                     <Icon aria-hidden className="size-5" />
                     {label}
+                    {href === "/returns" && <RefundBadge className="ml-auto" />}
                   </NavLink>
                 </li>
               ))}

@@ -46,6 +46,7 @@ export function Receipt({ bill, servedBy }: { bill: Bill; servedBy: string }) {
         <p className="text-[11px] tracking-widest uppercase">{sale ? "Sales receipt" : "Purchase receipt"}</p>
         <p className="text-2xl font-extrabold tracking-tight tabular-nums">{bill.billNo}</p>
         <p className="mt-1 text-[11px]">{formatDate(bill.clientCreatedAt)} · {formatTime(bill.clientCreatedAt)}</p>
+        {bill.customerName && <p className="text-[12px] font-semibold">Customer: {bill.customerName}</p>}
         <p className="text-[11px] text-black/70">Served by {servedBy}</p>
       </div>
 

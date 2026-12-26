@@ -143,7 +143,7 @@ const ROUTES: [RegExp, ComponentType][] = [
   [/^\/dashboard/, DashboardSkeleton], [/^\/products\/new/, NewProductSkeleton], [/^\/products\/import/, ImportSkeleton], [/^\/products\/[^/]+/, ProductDetailSkeleton], [/^\/products/, ProductsSkeleton],
   [/^\/inventory\/movements/, MovementsSkeleton], [/^\/inventory/, InventorySkeleton],
   [/^\/transfers\/new/, NewTransferSkeleton], [/^\/transfers\/[^/]+/, TransferDetailSkeleton], [/^\/transfers/, TransfersSkeleton],
-  [/^\/sales/, SalesSkeleton], [/^\/purchases/, PurchasesSkeleton], [/^\/returns/, ReturnsSkeleton], [/^\/reports/, ReportsSkeleton],
+  [/^\/sales/, SalesSkeleton], [/^\/purchases/, PurchasesSkeleton], [/^\/returns/, ReturnsSkeleton], [/^\/notifications/, ReturnsSkeleton], [/^\/reports/, ReportsSkeleton],
   [/^\/users/, UsersSkeleton], [/^\/warehouses/, WarehousesSkeleton], [/^\/settings/, SettingsSkeleton], [/^\/more/, MoreSkeleton],
 ];
 export function RouteSkeleton({ path }: { path: string }) {

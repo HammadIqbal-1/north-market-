@@ -1,5 +1,6 @@
 "use client";
 
+import { inputClass } from "@/components/ui/field";
 import { PageHero } from "@/components/ui/page-hero";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Printer, Trash2 } from "lucide-react";
@@ -42,6 +43,7 @@ export function BillScreen({ kind }: { kind: BillKind }) {
   const [camera, setCamera] = useState(false);
   const cameraSupported = useCameraSupported();
   const [saving, setSaving] = useState(false);
+  const [customer, setCustomer] = useState("");
   const [receipt, setReceipt] = useState<Bill | null>(null);
   const [history, setHistory] = useState(false);
   useNavReset(useCallback(() => { setReceipt(null); setHistory(false); }, []));
@@ -52,7 +54,7 @@ export function BillScreen({ kind }: { kind: BillKind }) {
 
   // A bill made by someone else shows that person's name when this device knows them (admins do), never a raw id.
   const seller = useLiveQuery(async () => (receipt && receipt.createdBy !== userId ? (await db.users.get(receipt.createdBy))?.name : undefined), [receipt?.createdBy, userId]);
-  const billReturns = useLiveQuery(async () => (receipt ? (await db.returns.toArray()).filter((r) => r.billId === receipt.id) : []), [receipt?.id]);
+  const billReturns = useLiveQuery(async () => (receipt ? (await db.returns.toArray()).filter((r) => r.billId === receipt.id && r.status !== "rejected") : []), [receipt?.id]);
   const today = useLiveQuery(async () => {
     const from = new Date().setHours(0, 0, 0, 0);
     const bills = await db.bills.where("[kind+clientCreatedAt]").between([kind, from], [kind, Infinity]).filter((b) => b.warehouseId === warehouse?.id && (allBills || b.createdBy === userId)).toArray();
@@ -87,8 +89,9 @@ export function BillScreen({ kind }: { kind: BillKind }) {
     if (!warehouse || saving) return;
     setSaving(true);
     try {
-      setReceipt(await recordBill({ kind, warehouse, lines: cart.map((c) => ({ productId: c.productId, quantity: c.qty })), userId }));
+      setReceipt(await recordBill({ kind, warehouse, lines: cart.map((c) => ({ productId: c.productId, quantity: c.qty })), userId, customerName: customer }));
       setCart([]);
+      setCustomer("");
       setMessage(null);
     } catch (e) {
       setMessage({ ok: false, text: e instanceof InsufficientStockError ? e.message : "Couldn't save on this device. Try again." });
@@ -108,7 +111,7 @@ export function BillScreen({ kind }: { kind: BillKind }) {
           <p role="status" className="mt-1"><SyncBadge state={receipt.sync} /></p>
           <p className="mt-1 text-sm text-muted">{warehouse?.name}</p>
           {billReturns && billReturns.length > 0 && (
-            <p className="mt-2 rounded-lg bg-maple/10 p-2 text-sm font-medium text-maple">Returned: {billReturns.map((r) => `${r.returnNo} (${formatMoney(r.total)})`).join(", ")}</p>
+            <p className="mt-2 rounded-lg bg-maple/10 p-2 text-sm font-medium text-maple">Returned: {billReturns.map((r) => `${r.returnNo} (${formatMoney(r.total)}${r.status === "requested" ? ", waiting for approval" : ""})`).join(", ")}</p>
           )}
           {receipt.sync === "pending" && <p className="mt-0.5 text-sm text-muted">It will sync when you&apos;re connected.</p>}
           <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-1">
@@ -158,8 +161,13 @@ export function BillScreen({ kind }: { kind: BillKind }) {
               <span className="text-muted">{units} {units === 1 ? "item" : "items"}</span>
               <span className="text-3xl font-extrabold tabular-nums">{formatMoney(total)}</span>
             </div>
+            {kind === "sale" && (
+              <label className="mt-3 block text-sm font-medium">Customer name (optional)
+                <input value={customer} onChange={(e) => setCustomer(e.target.value)} maxLength={80} autoComplete="off" placeholder="Walk-in customer" className={inputClass} />
+              </label>
+            )}
             <Button size="lg" className="mt-3 w-full" disabled={lines.length === 0 || blocked || saving || !warehouse} onClick={complete}>{copy.action}</Button>
-            {lines.length > 0 && <Button size="lg" variant="secondary" className="mt-2 w-full" onClick={() => setCart([])}>Clear bill</Button>}
+            {lines.length > 0 && <Button size="lg" variant="secondary" className="mt-2 w-full" onClick={() => { setCart([]); setCustomer(""); }}>Clear bill</Button>}
           </div>
 
           <section aria-labelledby="recent-bills" className="card p-4">

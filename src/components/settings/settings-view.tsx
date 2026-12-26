@@ -71,7 +71,7 @@ export interface SettingsViewProps {
   onPref: (k: "shopAddress" | "shopPhone" | "taxNumber" | "receiptFooter", v: string) => void;
   sound: boolean; onSound: (on: boolean) => void; onTestSound: () => void;
   warehouses: { id: string; name: string }[]; activeId: string; onWarehouse: (id: string) => void;
-  failed: { id: string; what: string; reason: string; at: number; kind: string }[]; discardError: string;
+  failed: { id: string; what: string; reason: string; at: number; kind: string; discardable: boolean }[]; discardError: string;
   onDiscard: (id: string) => void; onRetry: () => void;
   counts?: { products: number; bills: number; movements: number };
   storage: { used: number; quota: number } | null; canBackup: boolean; onBackup: () => void;
@@ -172,7 +172,7 @@ export function SettingsView(p: SettingsViewProps) {
                   <Row key={f.id} label={f.what} hint={f.reason}>
                     <span className="flex items-center gap-3">
                       <span className="text-sm text-muted">{new Date(f.at).toLocaleDateString()}</span>
-                      {(f.kind === "warehouse" || f.kind === "product") && <Button size="sm" variant="secondary" onClick={() => p.onDiscard(f.id)}>Discard</Button>}
+                      {f.discardable && <Button size="sm" variant="secondary" onClick={() => p.onDiscard(f.id)}>Discard</Button>}
                     </span>
                   </Row>
                 ))}
