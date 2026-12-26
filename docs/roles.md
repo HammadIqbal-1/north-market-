@@ -18,6 +18,7 @@ The stored ids are unchanged so existing data and sync payloads keep working. Sh
 | Inventory | Full: In / Out / Adjust, movements | Stock levels only. No actions, no Movements tab |
 | Dashboard, Reports | Yes | Hidden |
 | Purchases | Yes | Hidden |
+| Returns | Returns at once; approves or rejects salesmen's requests | Asks for a refund on their own sales only; nothing moves until an Admin approves. Admins are emailed; the salesman gets the answer and any note on the bell |
 | Transfers | Create, dispatch, receive, cancel | Receive only: sees transfers on the way to, or arrived at, their own warehouses. No drafts, no outgoing, no staff names |
 | Warehouses, Users | Yes | Hidden |
 | Settings | Yes | Yes: appearance, scanning, their warehouses, sync issues with retry and discard. No backup download |
@@ -38,6 +39,8 @@ Open question from the design review: who receives deliveries and moves stock be
 Hiding things in the UI is a convenience, not security. When the backend arrives, every Route Handler must check the caller's role and, for salesmen, their warehouse assignment:
 
 - Salesmen never receive `purchasePrice` in API responses (strip it server-side, not in the client).
+- A salesman's device holds only their own sales, plus returns against them.
+- A salesman's return is stored as `requested`; only `POST /api/returns/[id]` (Admin) approves or rejects it.
 - Salesmen may only create `sale` bills and read stock for their own warehouses. They cannot create movements, purchases, transfers, products, warehouses or users.
 - An Admin account cannot be disabled or demoted if it is the last active one (already enforced locally in `users.ts`).
 

@@ -84,3 +84,7 @@ Left on purpose:
 - Rejected commands each write an audit row and a receipt. A salesman at the rate limit could add up to 6,000 rows a minute. Add a TTL index if that matters.
 - Products and warehouses are listed unpaged.
 - Catalogue changes sent from a device are last write wins.
+
+## Later idea: admin PIN to approve a refund on the salesman's device
+
+Not built. See "Later: admin PIN override" in `docs/superpowers/specs/2026-12-26-refund-approval-own-bills-design.md`.
