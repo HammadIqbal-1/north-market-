@@ -1,4 +1,7 @@
 import nodemailer from "nodemailer";
+import { formatMoney } from "@/lib/format";
+import { billPdf } from "./bill-pdf";
+import type { RefundRequest } from "./services/ledger";
 
 const SUBJECT = { signup: "Confirm your email", "new-device": "Sign-in code", reset: "Password reset code" } as const;
 const INTRO = {
@@ -14,7 +17,7 @@ const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
  * trusted HTML (escape anything a person typed before passing it in). Brand colours are repeated here as hex because email clients
  * ignore CSS variables. Keep in step with globals.css.
  */
-function layout({ heading, intro, code, extra = "", note }: { heading: string; intro: string; code: string; extra?: string; note: string }) {
+function layout({ heading, intro, code, extra = "", note, spacing = 10 }: { heading: string; intro: string; code: string; extra?: string; note: string; spacing?: number }) {
   return `<!doctype html><html><body style="margin:0;background:#f2f5f9;font-family:Helvetica,Arial,sans-serif;color:#0b1b2e">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f5f9;padding:32px 12px"><tr><td align="center">
 <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%;background:#ffffff;border:1px solid #dbe3ed;border-radius:16px;overflow:hidden">
@@ -22,7 +25,7 @@ function layout({ heading, intro, code, extra = "", note }: { heading: string; i
 <tr><td style="padding:28px">
 <h1 style="margin:0 0 8px;font-size:22px;line-height:1.3;color:#0b1b2e">${heading}</h1>
 <p style="margin:0 0 22px;font-size:15px;line-height:1.5;color:#566a80">${intro}</p>
-<div style="background:#e4ebf4;border-radius:12px;padding:18px;text-align:center;font-size:34px;font-weight:800;letter-spacing:10px;color:#0b1b2e;font-family:'Courier New',monospace">${code}</div>
+<div style="background:#e4ebf4;border-radius:12px;padding:18px;text-align:center;font-size:34px;font-weight:800;letter-spacing:${spacing}px;color:#0b1b2e;font-family:'Courier New',monospace">${code}</div>
 ${extra}<p style="margin:22px 0 0;font-size:13px;line-height:1.5;color:#566a80">${note}</p>
 </td></tr>
 <tr><td style="background:#e4ebf4;padding:14px 28px;font-size:12px;color:#566a80">Know what is on every shelf. &middot; The North Stock</td></tr>
@@ -85,4 +88,43 @@ export async function sendInviteMail(to: string, name: string, code: string, ori
   await nodemailer
     .createTransport({ host: SMTP_HOST, port: Number(SMTP_PORT ?? 587), secure: SMTP_SECURE === "true", auth: { user: SMTP_USER, pass: SMTP_PASS } })
     .sendMail({ from: `The North Stock <${MAIL_FROM ?? SMTP_USER}>`, to, subject: "You have been added to The North Stock", text, html: inviteHtml(to, name, code, link) });
+}
+
+const RETURN_REASON: Record<string, string> = { changed_mind: "Changed their mind", faulty: "Faulty", wrong_item: "Wrong item", other: "Other" };
+
+/** Server time is not shop time, so the zone is always written; set APP_TIMEZONE (e.g. America/Toronto) to show the shop's. */
+const when = (ts: number) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: process.env.APP_TIMEZONE || undefined, timeZoneName: "short" }).format(ts);
+
+/** Tells an admin a salesman is waiting for a refund decision. `link` is only passed when it comes from our own settings, never from a request. */
+export async function sendRefundRequestMail(to: string, r: RefundRequest & { who: string }, link?: string) {
+  const reason = RETURN_REASON[r.reason] ?? r.reason;
+  const amount = formatMoney(r.total);
+  const customer = r.customerName ?? "a walk-in customer";
+  const text = `${r.who} is asking to refund ${amount} to ${customer} on bill ${r.billNo}. Reason: ${reason}.\nBill total: ${formatMoney(r.billTotal)}. The whole bill is attached as a PDF.\n\nOpen Returns in The North Stock to approve or reject it.${link ? `\n${link}` : ""}`;
+  const { SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS, MAIL_FROM } = process.env;
+  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
+    if (process.env.NODE_ENV === "production") throw new Error("SMTP is not configured");
+    console.log(`[dev mail] refund request for ${to}: ${text}`);
+    return;
+  }
+  const button = link
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px auto 0"><tr><td style="background:#2dd4a7;border-radius:12px"><a href="${esc(link)}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:800;color:#052019;text-decoration:none">Open Returns</a></td></tr></table>\n`
+    : "";
+  // A PDF that fails to build must not stop the admin hearing about the request.
+  const pdf = await billPdf({ ...r, reason }, when).catch((e) => void console.error("bill pdf failed", e instanceof Error ? e.message : "unknown"));
+  await nodemailer
+    .createTransport({ host: SMTP_HOST, port: Number(SMTP_PORT ?? 587), secure: SMTP_SECURE === "true", auth: { user: SMTP_USER, pass: SMTP_PASS } })
+    .sendMail({
+      attachments: pdf ? [{ filename: `bill-${r.billNo.replace(/[^\w-]/g, "_")}.pdf`, content: Buffer.from(pdf), contentType: "application/pdf" }] : [],
+      from: `The North Stock <${MAIL_FROM ?? SMTP_USER}>`,
+      to,
+      subject: `Refund waiting for approval: ${r.billNo}`,
+      text,
+      html: layout({
+        heading: "Refund waiting for approval",
+        intro: `${esc(r.who)} is asking to refund this amount to <strong>${esc(customer)}</strong> on bill ${esc(r.billNo)}. Reason: ${esc(reason)}.${r.restock ? "" : " Faulty: it will not be restocked."}`,
+        code: amount, spacing: 0, extra: `<p style="margin:14px 0 0;text-align:center;font-size:14px;color:#566a80">Bill total ${formatMoney(r.billTotal)} &middot; the whole bill is in the attached PDF</p>\n${button}`,
+        note: "No money should be given until you approve it. Open Returns in The North Stock to approve or reject.",
+      }),
+    });
 }
