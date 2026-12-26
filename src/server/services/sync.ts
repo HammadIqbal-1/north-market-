@@ -3,14 +3,14 @@ import { BillModel, MovementModel, ProductModel, ReturnModel, StockModel, Transf
 import type { Me } from "../session";
 import { toWireProduct, toWireWarehouse } from "./catalogue";
 import { nextSeq } from "../ledger-base";
-import { applyCommand } from "./ledger";
+import { applyCommand, type RefundRequest } from "./ledger";
 import { toWireUser } from "./users";
 
 /** Applies the batch in order. A refused item is answered and the rest carry on; a database failure throws so the client retries the whole batch (replays are safe). */
-export async function pushBatch(me: Me, body: PushBody): Promise<{ results: PushResult[] }> {
-  const results: PushResult[] = [];
-  for (const cmd of body.items) results.push(await applyCommand(me, body.deviceId, cmd));
-  return { results };
+export async function pushBatch(me: Me, body: PushBody): Promise<{ results: PushResult[]; requested: RefundRequest[] }> {
+  const results: PushResult[] = [], requested: RefundRequest[] = [];
+  for (const cmd of body.items) results.push(await applyCommand(me, body.deviceId, cmd, (r) => requested.push(r)));
+  return { results, requested };
 }
 
 type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- lean() rows are mapped field by field below
@@ -20,8 +20,8 @@ const lines = (l: Doc[]) => l.map((x) => ({ productId: x.productId, name: x.name
 const wire = {
   stock: (s: Doc) => ({ productId: s.productId, warehouseId: s.warehouseId, quantity: s.quantity, seq: s.seq }),
   movement: (m: Doc) => ({ transactionId: m._id, productId: m.productId, warehouseId: m.warehouseId, type: m.type, quantityDelta: m.quantityDelta, reason: m.reason, reference: m.reference, userId: m.userId, clientCreatedAt: m.clientCreatedAt, seq: m.seq }),
-  bill: (b: Doc) => ({ id: b._id, kind: b.kind, billNo: b.billNo, clientNo: b.clientNo, warehouseId: b.warehouseId, lines: lines(b.lines), total: b.total, createdBy: b.createdBy, clientCreatedAt: b.clientCreatedAt, seq: b.seq }),
-  ret: (r: Doc) => ({ id: r._id, returnNo: r.returnNo, billId: r.billId, billNo: r.billNo, warehouseId: r.warehouseId, lines: lines(r.lines), total: r.total, reason: r.reason, restock: r.restock, createdBy: r.createdBy, clientCreatedAt: r.clientCreatedAt, seq: r.seq }),
+  bill: (b: Doc) => ({ id: b._id, kind: b.kind, billNo: b.billNo, clientNo: b.clientNo, customerName: b.customerName ?? undefined, warehouseId: b.warehouseId, lines: lines(b.lines), total: b.total, createdBy: b.createdBy, clientCreatedAt: b.clientCreatedAt, seq: b.seq }),
+  ret: (r: Doc) => ({ id: r._id, returnNo: r.returnNo, billId: r.billId, billNo: r.billNo, warehouseId: r.warehouseId, lines: lines(r.lines), total: r.total, reason: r.reason, restock: r.restock, status: r.status ?? "approved", decidedAt: ms(r.decidedAt), decidedByName: r.decidedByName ?? undefined, decisionNote: r.decisionNote ?? undefined, createdBy: r.createdBy, clientCreatedAt: r.clientCreatedAt, seq: r.seq }),
   transfer: (t: Doc) => ({ id: t._id, number: t.number, sourceId: t.sourceId, destinationId: t.destinationId, lines: lines(t.lines), status: t.status, createdBy: t.createdBy, createdAt: ms(t.createdAt), dispatchedBy: t.dispatchedBy, dispatchedAt: ms(t.dispatchedAt), receivedBy: t.receivedBy, receivedAt: ms(t.receivedAt), cancelledAt: ms(t.cancelledAt), seq: t.seq }),
 };
 
@@ -42,8 +42,8 @@ async function stampUnnumbered() {
 /**
  * Everything this person may see that changed after `cursor`. Each collection returns at most `pageSize` rows in seq order; if any
  * fills its page, the cursor stops at the earliest of those pages' last rows and the other collections are cut to match, so the
- * next call continues without skipping anything. Users are few and never paged. Owners see all; a salesman sees no cost price, no
- * purchase bills, no movements, no transfers, no users but themself, and only their warehouses.
+ * next call continues without skipping anything. Users are few and never paged. Owners see all; a salesman sees no cost price, only
+ * their own sales (and returns against them), no purchase bills, no movements, no transfers, no users but themself, and only their warehouses.
  */
 export async function pull(me: Me, cursor: number, pageSize = 300) {
   const owner = me.role === "owner";
@@ -52,13 +52,15 @@ export async function pull(me: Me, cursor: number, pageSize = 300) {
   const after = { seq: { $gt: floor } };
   const mine = owner ? {} : { warehouseId: { $in: me.warehouseIds } };
   const page = <T>(q: Promise<T[]>) => q;
+  // A salesman's device holds only their own sales, plus every return against them so "already returned" stays right.
+  const ownBills = owner ? [] : await BillModel.distinct("_id", { ...mine, kind: "sale", createdBy: me.id });
   const [products, warehouses, stock, movements, bills, returns, transfers] = await Promise.all([
     page(ProductModel.find(after).sort({ seq: 1 }).limit(pageSize).lean<Doc[]>()),
     page(WarehouseModel.find({ ...after, ...(owner ? {} : { _id: { $in: me.warehouseIds } }) }).sort({ seq: 1 }).limit(pageSize).lean<Doc[]>()),
     page(StockModel.find({ ...after, ...mine }).sort({ seq: 1 }).limit(pageSize).lean<Doc[]>()),
     owner ? page(MovementModel.find(after).sort({ seq: 1 }).limit(pageSize).lean<Doc[]>()) : Promise.resolve([] as Doc[]),
-    page(BillModel.find({ ...after, ...mine, ...(owner ? {} : { kind: "sale" }) }).sort({ seq: 1 }).limit(pageSize).lean<Doc[]>()),
-    page(ReturnModel.find({ ...after, ...mine }).sort({ seq: 1 }).limit(pageSize).lean<Doc[]>()),
+    page(BillModel.find({ ...after, ...mine, ...(owner ? {} : { kind: "sale", createdBy: me.id }) }).sort({ seq: 1 }).limit(pageSize).lean<Doc[]>()),
+    page(ReturnModel.find({ ...after, ...mine, ...(owner ? {} : { $or: [{ createdBy: me.id }, { billId: { $in: ownBills } }] }) }).sort({ seq: 1 }).limit(pageSize).lean<Doc[]>()),
     // A salesman only sees what is on its way to, or arrived at, their own warehouses: no drafts, nothing leaving or cancelled.
     page(TransferModel.find({ ...after, ...(owner ? {} : { destinationId: { $in: me.warehouseIds }, status: { $in: ["dispatched", "received"] } }) }).sort({ seq: 1 }).limit(pageSize).lean<Doc[]>()),
   ]);

@@ -7,6 +7,7 @@ export interface BillInput {
   warehouse: { id: string; code: string };
   lines: { productId: string; quantity: number }[];
   userId: string;
+  customerName?: string;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -15,7 +16,8 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  * Completes a sale (stock out) or purchase (stock in) bill. The bill, one movement per line,
  * the balances and ONE outbox entry (the bill is the synced unit) commit together or not at all.
  */
-export async function recordBill({ kind, warehouse, lines, userId }: BillInput): Promise<Bill> {
+export async function recordBill({ kind, warehouse, lines, userId, customerName }: BillInput): Promise<Bill> {
+  const customer = kind === "sale" ? customerName?.trim().slice(0, 80) : undefined;
   if (lines.length === 0) throw new RangeError("Add at least one product to the bill.");
 
   return db.transaction("rw", [db.bills, db.movements, db.stock, db.outbox, db.meta, db.products], async () => {
@@ -42,7 +44,7 @@ export async function recordBill({ kind, warehouse, lines, userId }: BillInput):
 
     const now = Date.now();
     const bill: Bill = {
-      id, kind, billNo, warehouseId: warehouse.id, lines: billLines,
+      id, kind, billNo, warehouseId: warehouse.id, lines: billLines, ...(customer ? { customerName: customer } : {}),
       total: round2(billLines.reduce((n, l) => n + l.quantity * l.unitPrice, 0)),
       createdBy: userId, clientCreatedAt: now, sync: "pending",
     };

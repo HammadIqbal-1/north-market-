@@ -127,19 +127,19 @@ run("an adjustment needs a reason and cannot push stock below zero", async () =>
   expect(await mongoose.connection.db!.collection("auditlogs").countDocuments({ action: "stock.adjust" })).toBe(1);
 });
 
-run("a return restocks once, cannot exceed what was sold, and a made-up bill is refused", async () => {
+run("an admin's return restocks once, cannot exceed what was sold, and a made-up bill is refused", async () => {
   await apply(owner, move("p-1", "w-1", 5));
   const b = bill("w-1", [line("p-1", 3)]);
   await apply(clerk, b);
   const billId = (b as { payload: { id: string } }).payload.id;
   expect(await qty("p-1", "w-1")).toBe(2);
   const r1 = ret(billId, "w-1", [line("p-1", 2)]);
-  expect((await apply(clerk, r1)).status).toBe("accepted");
-  expect((await apply(clerk, r1)).status).toBe("accepted"); // replay
+  expect((await apply(owner, r1)).status).toBe("accepted");
+  expect((await apply(owner, r1)).status).toBe("accepted"); // replay
   expect(await qty("p-1", "w-1")).toBe(4);
-  expect((await apply(clerk, ret(billId, "w-1", [line("p-1", 2)]))).status).toBe("rejected"); // only 1 left to return
-  expect((await apply(clerk, ret("no-such-bill", "w-1", [line("p-1", 1)]))).status).toBe("rejected");
-  expect((await apply(clerk, ret(billId, "w-1", [line("p-1", 1)], false))).status).toBe("accepted"); // faulty: refund, no restock
+  expect((await apply(owner, ret(billId, "w-1", [line("p-1", 2)]))).status).toBe("rejected"); // only 1 left to return
+  expect((await apply(owner, ret("no-such-bill", "w-1", [line("p-1", 1)]))).status).toBe("rejected");
+  expect((await apply(owner, ret(billId, "w-1", [line("p-1", 1)], false))).status).toBe("accepted"); // faulty: refund, no restock
   expect(await qty("p-1", "w-1")).toBe(4);
 });
 

@@ -13,7 +13,7 @@ export const headersMock = {
 /** route() calls connectDb(); tests already hold a connection to northstock_test, never open the real one. */
 export const mongoMock = { connectDb: async () => mongoose };
 
-export async function makeUser(role: Role, warehouseIds: string[] = [], name = role) {
+export async function makeUser(role: Role, warehouseIds: string[] = [], name: string = role) {
   const id = randomUUID();
   await UserModel.create({ _id: id, name, email: `${id}@example.com`, passwordHash: "x", role, warehouseIds, active: true });
   return id;

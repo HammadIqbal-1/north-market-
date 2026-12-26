@@ -10,4 +10,5 @@ export const inviteUserOnServer = (body: { name: string; email: string; role: Ro
 export const listInvitesOnServer = () => send<{ invites: WireInvite[] }>("GET", "/api/invites", undefined);
 export const resendInviteOnServer = (id: string) => send<{ invite: WireInvite }>("POST", `/api/invites/${encodeURIComponent(id)}`, {});
 export const cancelInviteOnServer = (id: string) => send<{ ok: true }>("DELETE", `/api/invites/${encodeURIComponent(id)}`, undefined);
+export const decideReturnOnServer = (id: string, decision: "approve" | "reject", note?: string) => send<{ ok: true }>("POST", `/api/returns/${encodeURIComponent(id)}`, { decision, ...(note ? { note } : {}) });
 export const patchUserOnServer = (id: string, patch: { name?: string; role?: Role; warehouseIds?: string[]; active?: boolean }) => send<{ user: WireUser }>("PATCH", `/api/users/${encodeURIComponent(id)}`, patch);

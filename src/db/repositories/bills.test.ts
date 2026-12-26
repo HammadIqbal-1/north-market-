@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from "vitest";
 import { db } from "@/db/local-db";
+import { toCommand } from "@/features/sync/engine";
 import { recordBill } from "./bills";
 import { InsufficientStockError } from "./movements";
 
@@ -31,4 +32,15 @@ it("sale: one short line aborts the whole bill", async () => {
 it("purchase: stock in", async () => {
   await recordBill({ kind: "purchase", warehouse: wh, userId: "u", lines: [{ productId: "b", quantity: 10 }] });
   expect((await db.stock.get(["b", "w1"]))?.quantity).toBe(11);
+});
+
+it("keeps a sale's customer name, trimmed, and sends it; blank or purchase bills have none", async () => {
+  await db.products.put({ id: "cn", name: "Cn", sku: "CN", category: "c", purchasePrice: 1, sellingPrice: 2, reorderLevel: 0, active: true, updatedAt: 0 });
+  await db.stock.put({ productId: "cn", warehouseId: "w1", quantity: 9 });
+  const sell = (kind: "sale" | "purchase", customerName?: string) => recordBill({ kind, warehouse: { id: "w1", code: "WH1" }, userId: "u", customerName, lines: [{ productId: "cn", quantity: 1 }] });
+  const sale = await sell("sale", "  Sara Khan  ");
+  expect(sale.customerName).toBe("Sara Khan");
+  expect((toCommand((await db.outbox.get(sale.id))!)!.payload as { customerName?: string }).customerName).toBe("Sara Khan");
+  expect((await sell("sale", "   ")).customerName).toBeUndefined();
+  expect((await sell("purchase", "Sara")).customerName).toBeUndefined();
 });

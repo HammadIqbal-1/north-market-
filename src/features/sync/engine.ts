@@ -23,7 +23,7 @@ export function toCommand(item: OutboxItem): Command | null {
     }
     case "bill": {
       const b = item.payload;
-      return { kind: "bill", ...base, clientCreatedAt: b.clientCreatedAt, payload: { id: b.id, kind: b.kind, billNo: b.billNo, warehouseId: b.warehouseId, lines: b.lines.map((l) => ({ productId: l.productId, name: l.name, sku: l.sku, quantity: l.quantity, unitPrice: l.unitPrice })) } };
+      return { kind: "bill", ...base, clientCreatedAt: b.clientCreatedAt, payload: { id: b.id, kind: b.kind, billNo: b.billNo, warehouseId: b.warehouseId, ...(b.customerName ? { customerName: b.customerName } : {}), lines: b.lines.map((l) => ({ productId: l.productId, name: l.name, sku: l.sku, quantity: l.quantity, unitPrice: l.unitPrice })) } };
     }
     case "return": {
       const r = item.payload;
@@ -202,7 +202,7 @@ export function dirtyStock(waiting: OutboxItem[]): Set<string> {
   for (const i of waiting) {
     if (i.kind === "movement") keys.add(key(i.payload.productId, i.payload.warehouseId));
     else if (i.kind === "bill") i.payload.lines.forEach((l) => keys.add(key(l.productId, i.payload.warehouseId)));
-    else if (i.kind === "return") i.payload.lines.forEach((l) => keys.add(key(l.productId, i.payload.warehouseId)));
+    else if (i.kind === "return") { if (i.payload.status !== "requested") i.payload.lines.forEach((l) => keys.add(key(l.productId, i.payload.warehouseId))); }
     else if (i.kind === "transfer") {
       const { action, transfer: t } = i.payload;
       if (action === "dispatch") t.lines.forEach((l) => keys.add(key(l.productId, t.sourceId)));
@@ -323,6 +323,11 @@ export async function discardFailed(transactionId: string) {
   // A refused edit: drop only the edit. The product stays, and a pull from the start puts the server's values back.
   if (item.kind === "product" && item.changed) {
     await db.transaction("rw", db.outbox, db.meta, async () => { await db.outbox.delete(transactionId); await restartPull(); });
+    return;
+  }
+  // A refund request never moved stock, so dropping it is safe.
+  if (item.kind === "return" && item.payload.status === "requested") {
+    await db.transaction("rw", db.outbox, db.returns, async () => { await db.returns.delete(item.payload.id); await db.outbox.delete(transactionId); });
     return;
   }
   if (item.kind !== "warehouse" && item.kind !== "product") throw new Error("This kind of change can't be discarded. Fix the cause, then retry it.");

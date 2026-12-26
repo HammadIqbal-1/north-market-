@@ -86,20 +86,27 @@ async function doBill(me: Me, dev: string, cmd: Of<"bill">, s: S) {
   for (const [i, l] of lines.entries()) {
     await addMovement(me, dev, { _id: `${b.id}:${i}`, productId: l.productId, warehouseId: b.warehouseId, type: b.kind === "sale" ? "stock_out" : "stock_in", quantityDelta: b.kind === "sale" ? -l.quantity : l.quantity, reference: billNo, clientCreatedAt: cmd.clientCreatedAt, name: l.name }, s);
   }
-  await BillModel.create([{ _id: b.id, kind: b.kind, billNo, clientNo: b.billNo, warehouseId: b.warehouseId, lines, total: round2(lines.reduce((n, l) => n + l.quantity * l.unitPrice, 0)), createdBy: me.id, clientCreatedAt: cmd.clientCreatedAt, seq: await nextSeq(s) }], { session: s });
+  await BillModel.create([{ _id: b.id, kind: b.kind, billNo, clientNo: b.billNo, warehouseId: b.warehouseId, ...(b.kind === "sale" && b.customerName ? { customerName: b.customerName } : {}), lines, total: round2(lines.reduce((n, l) => n + l.quantity * l.unitPrice, 0)), createdBy: me.id, clientCreatedAt: cmd.clientCreatedAt, seq: await nextSeq(s) }], { session: s });
 }
 
-async function doReturn(me: Me, dev: string, cmd: Of<"return">, s: S) {
+/** A salesman's return that now waits for an admin: what the email to admins says. */
+export interface RefundRequest {
+  billNo: string; clientNo?: string; customerName?: string; soldAt: number; warehouse: string; billTotal: number; total: number; reason: string; restock: boolean;
+  items: { name: string; sku: string; sold: number; unitPrice: number; returning: number }[];
+}
+
+async function doReturn(me: Me, dev: string, cmd: Of<"return">, s: S): Promise<RefundRequest | undefined> {
   const r = cmd.payload;
   if (!canUseWarehouse(me, r.warehouseId)) throw no(DENIED);
   if (await ReturnModel.exists({ _id: r.id }).session(s)) return;
   if (r.restock) await openWarehouse(r.warehouseId, s); // a closed warehouse takes no more stock, whatever the route
   // Touching the bill first makes two simultaneous returns against it conflict, so the "still returnable" check below can't be raced.
-  const bill = await BillModel.findOneAndUpdate({ _id: r.billId, kind: "sale", warehouseId: r.warehouseId }, { $inc: { rev: 1 } }, { returnDocument: "after", session: s }).lean();
+  const bill = await BillModel.findOneAndUpdate({ _id: r.billId, kind: "sale", warehouseId: r.warehouseId, ...(me.role === "owner" ? {} : { createdBy: me.id }) }, { $inc: { rev: 1 } }, { returnDocument: "after", session: s }).lean();
   if (!bill) throw no("That sale isn't on the server.");
-  const returnNo = await nextNo(s, `R-${(await WarehouseModel.findById(r.warehouseId).session(s).lean())?.code ?? "WH"}`);
+  const wh = await WarehouseModel.findById(r.warehouseId).session(s).lean();
+  const returnNo = await nextNo(s, `R-${wh?.code ?? "WH"}`);
   const billLines = linesOf(bill), sold = sumBy(billLines);
-  const done = sumBy((await ReturnModel.find({ billId: r.billId }).session(s).lean()).flatMap(linesOf));
+  const done = sumBy((await ReturnModel.find({ billId: r.billId, status: { $ne: "rejected" } }).session(s).lean()).flatMap(linesOf));
   const want = sumBy(r.lines);
   const price = new Map(billLines.map((l) => [l.productId, l]));
   for (const [pid, q] of want) {
@@ -107,10 +114,52 @@ async function doReturn(me: Me, dev: string, cmd: Of<"return">, s: S) {
     if (q > left) throw no(left <= 0 ? `${price.get(pid)?.name ?? "That product"} was not sold on this bill or is already returned.` : `Only ${left} of ${price.get(pid)?.name} can still be returned.`);
   }
   const lines = [...want].map(([pid, quantity]) => ({ productId: pid, name: price.get(pid)!.name, sku: price.get(pid)!.sku, quantity, unitPrice: price.get(pid)!.unitPrice ?? 0 }));
-  if (r.restock) {
-    for (const [i, l] of lines.entries()) await addMovement(me, dev, { _id: `${r.id}:${i}`, productId: l.productId, warehouseId: r.warehouseId, type: "return", quantityDelta: l.quantity, reference: returnNo, clientCreatedAt: cmd.clientCreatedAt }, s);
+  // The role decides, never the client: a salesman's return is only a request, so nothing moves until an admin approves it.
+  const status = me.role === "owner" ? "approved" : "requested";
+  if (r.restock && status === "approved") await restockReturn(me, dev, r.id, r.warehouseId, returnNo, lines, cmd.clientCreatedAt, s);
+  const total = round2(lines.reduce((n, l) => n + l.quantity * l.unitPrice, 0));
+  await ReturnModel.create([{ _id: r.id, returnNo, billId: r.billId, billNo: bill.billNo, warehouseId: r.warehouseId, lines, total, reason: r.reason, restock: r.restock, status, createdBy: me.id, clientCreatedAt: cmd.clientCreatedAt, seq: await nextSeq(s) }], { session: s });
+  if (status === "requested")
+    return {
+      billNo: bill.billNo, clientNo: bill.clientNo ?? undefined, customerName: bill.customerName ?? undefined, soldAt: bill.clientCreatedAt, warehouse: wh?.name ?? "", billTotal: bill.total, total, reason: r.reason, restock: r.restock,
+      items: billLines.map((l) => ({ name: l.name ?? "", sku: l.sku ?? "", sold: l.quantity, unitPrice: l.unitPrice ?? 0, returning: want.get(l.productId) ?? 0 })),
+    };
+}
+
+async function restockReturn(me: Me, dev: string, id: string, warehouseId: string, returnNo: string, lines: { productId: string; quantity: number }[], at: number, s: S) {
+  for (const [i, l] of lines.entries()) await addMovement(me, dev, { _id: `${id}:${i}`, productId: l.productId, warehouseId, type: "return", quantityDelta: l.quantity, reference: returnNo, clientCreatedAt: at }, s);
+}
+
+/**
+ * An admin's answer to a refund request, exactly once: it only acts while the return is still `requested`, so two admins can't
+ * both move stock. Repeating the same answer is harmless; the opposite answer is refused.
+ */
+export async function decideReturn(me: Me, id: string, decision: "approve" | "reject", note?: string) {
+  if (me.role !== "owner") throw new AuthError(403, DENIED);
+  const status = decision === "approve" ? "approved" : "rejected";
+  const s = await mongoose.startSession();
+  try {
+    await s.withTransaction(async () => {
+      const r = await ReturnModel.findOneAndUpdate({ _id: id, status: "requested" }, { $set: { status, decidedBy: me.id, decidedByName: me.name, decidedAt: new Date(), seq: await nextSeq(s), ...(note ? { decisionNote: note } : {}) } }, { returnDocument: "after", session: s }).lean();
+      if (!r) {
+        const done = await ReturnModel.findById(id).session(s).lean();
+        if (!done) throw new AuthError(404, "That return doesn't exist.");
+        const was = done.status ?? "approved"; // lean() skips schema defaults, and old returns have no status
+        if (was !== status) throw new AuthError(409, `This request was already ${was}.`);
+        return;
+      }
+      if (status === "approved" && r.restock) {
+        await openWarehouse(r.warehouseId, s);
+        await restockReturn(me, "admin", r._id, r.warehouseId, r.returnNo, linesOf(r), Date.now(), s);
+      }
+      await audit(s, me.id, `return.${decision}`, "return", id, { billNo: r.billNo, total: r.total });
+    });
+  } catch (e) {
+    if (e instanceof Reject) throw new AuthError(409, e.message);
+    throw e;
+  } finally {
+    await s.endSession();
   }
-  await ReturnModel.create([{ _id: r.id, returnNo, billId: r.billId, billNo: bill.billNo, warehouseId: r.warehouseId, lines, total: round2(lines.reduce((n, l) => n + l.quantity * l.unitPrice, 0)), reason: r.reason, restock: r.restock, createdBy: me.id, clientCreatedAt: cmd.clientCreatedAt, seq: await nextSeq(s) }], { session: s });
 }
 
 async function doTransfer(me: Me, dev: string, cmd: Of<"transfer">, s: S) {
@@ -176,20 +225,22 @@ async function dispatch(me: Me, dev: string, cmd: Command, s: S) {
  * A business refusal is answered `rejected` (stored for the owner to inspect) and can be sent again later; a database or network
  * failure is thrown so the client retries with backoff.
  */
-export async function applyCommand(me: Me, deviceId: string, cmd: Command): Promise<PushResult> {
+export async function applyCommand(me: Me, deviceId: string, cmd: Command, onRequested?: (r: RefundRequest) => void): Promise<PushResult> {
   const id = cmd.transactionId;
   for (let attempt = 0; ; attempt++) {
     const s = await mongoose.startSession();
     try {
       let out: PushResult | undefined;
+      let asked: RefundRequest | undefined;
       await s.withTransaction(async () => {
         const prior = await ReceiptModel.findById(id).session(s).lean();
         if (prior && prior.userId !== me.id) throw no("That transaction id is already used.");
         if (prior?.status === "accepted") { out = { transactionId: id, status: "accepted" }; return; }
-        await dispatch(me, deviceId, cmd, s);
+        asked = (await dispatch(me, deviceId, cmd, s)) || undefined;
         await ReceiptModel.updateOne({ _id: id }, { $set: { deviceId, userId: me.id, status: "accepted", processedAt: new Date() }, $unset: { reason: "" } }, { upsert: true, session: s });
         out = { transactionId: id, status: "accepted" };
       });
+      if (asked) onRequested?.(asked); // only after the commit, and never for a resend
       return out!;
     } catch (e) {
       if (e instanceof Reject) {

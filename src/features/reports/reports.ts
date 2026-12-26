@@ -1,4 +1,4 @@
-import type { Bill, Product, SalesReturn, StockBalance, Warehouse } from "@/types/inventory";
+import { isApproved, type Bill, type Product, type SalesReturn, type StockBalance, type Warehouse } from "@/types/inventory";
 
 const DAY = 86_400_000;
 const startOfDay = (ts: number) => new Date(ts).setHours(0, 0, 0, 0);
@@ -84,7 +84,7 @@ export function salesAndPurchases(bills: Bill[], opts: { days: number; warehouse
   // Refunds come off sales, whether or not the pieces went back on the shelf.
   let refunded = 0;
   for (const r of opts.returns ?? []) {
-    if (r.clientCreatedAt < first || (opts.warehouseId && r.warehouseId !== opts.warehouseId)) continue;
+    if (!isApproved(r) || r.clientCreatedAt < first || (opts.warehouseId && r.warehouseId !== opts.warehouseId)) continue;
     const day = daily[Math.floor((startOfDay(r.clientCreatedAt) - first) / DAY)];
     if (!day) continue;
     const units = r.lines.reduce((n, l) => n + l.quantity, 0);

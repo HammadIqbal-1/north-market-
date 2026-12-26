@@ -22,7 +22,7 @@ const movement = z.object({
   reference: z.string().trim().max(60).optional(),
 }).strict();
 
-const bill = z.object({ id, kind: z.enum(["sale", "purchase"]), billNo: ascii(30), warehouseId: id, lines }).strict();
+const bill = z.object({ id, kind: z.enum(["sale", "purchase"]), billNo: ascii(30), warehouseId: id, customerName: text(80).optional(), lines }).strict();
 
 const salesReturn = z.object({
   id, returnNo: ascii(30), billId: id, billNo: ascii(30), warehouseId: id, lines,

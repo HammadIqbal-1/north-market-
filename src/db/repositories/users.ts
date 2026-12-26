@@ -1,4 +1,5 @@
 import { db } from "@/db/local-db";
+import { SEEN_PREFIX } from "./returns";
 import type { AppUser, Role, SyncState } from "@/types/inventory";
 import { cancelInviteOnServer, inviteUserOnServer, listInvitesOnServer, patchUserOnServer, resendInviteOnServer, type WireInvite, type WireUser } from "@/lib/api/admin";
 import { dirtyStock, pushOutbox, restartPull } from "@/features/sync/engine";
@@ -47,8 +48,9 @@ async function refreshAccess(me: { id: string; role: Role; warehouseIds: string[
   const unsent = dirtyStock(await db.outbox.toArray());
   await db.stock.filter((s) => !mine(s.warehouseId) && !unsent.has(`${s.productId}|${s.warehouseId}`)).delete();
   await db.movements.filter(sent).delete();
-  await db.bills.filter((b) => sent(b) && (b.kind !== "sale" || !mine(b.warehouseId))).delete();
-  await db.returns.filter((r) => sent(r) && !mine(r.warehouseId)).delete();
+  await db.bills.filter((b) => sent(b) && (b.kind !== "sale" || b.createdBy !== me.id || !mine(b.warehouseId))).delete();
+  const ownBills = new Set((await db.bills.filter((b) => b.createdBy === me.id).toArray()).map((b) => b.id));
+  await db.returns.filter((r) => sent(r) && (!mine(r.warehouseId) || (r.createdBy !== me.id && !ownBills.has(r.billId)))).delete();
   await db.transfers.filter((t) => sent(t) && !(mine(t.destinationId) && (t.status === "dispatched" || t.status === "received"))).delete();
   await db.users.where("id").notEqual(me.id).delete();
   const queued = new Set((await db.outbox.toArray()).flatMap((i) => (i.kind === "warehouse" ? [i.payload.id] : [])));
@@ -65,12 +67,16 @@ async function refreshAccess(me: { id: string; role: Role; warehouseIds: string[
  */
 export async function adoptAccount(me: { id: string; name: string; email: string; role: AppUser["role"]; warehouseIds: string[]; jobTitle?: string; invitedByName?: string; joinedAt?: number }): Promise<AppUser> {
   const next: AppUser = { ...me, username: me.email, active: true, createdAt: Date.now() };
-  const access = `${me.role}:${[...me.warehouseIds].sort().join()}`;
+  // The prefix is the version of the visibility rules: raise it when a salesman may see less, so old devices clean up once.
+  const access = `v2:${me.role}:${[...me.warehouseIds].sort().join()}`;
   return db.transaction("rw", db.tables, async () => {
     const bound = (await db.meta.get("boundUser"))?.value as string | undefined;
     if (bound !== me.id) {
       if (bound && (await db.outbox.count()) > 0) throw new ApiError("This device still has unsent changes from another account. Sign back in with that account so they can be sent first.");
+      // Read marks are only a timestamp per person; losing them would show old notifications as new again.
+      const read = await db.meta.where("key").startsWith(SEEN_PREFIX).toArray();
       for (const t of db.tables) await t.clear();
+      await db.meta.bulkPut(read);
       await db.meta.put({ key: "boundUser", value: me.id });
       await restartPull();
     } else if ((await db.meta.get("access"))?.value !== access) await refreshAccess(me); // also once on devices from before this stamp
@@ -79,3 +85,6 @@ export async function adoptAccount(me: { id: string; name: string; email: string
     return next;
   });
 }
+
+/** Everyone this device knows about, for showing names. */
+export const listUsers = (): Promise<AppUser[]> => db.users.toArray();

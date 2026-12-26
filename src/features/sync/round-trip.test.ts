@@ -48,6 +48,7 @@ beforeEach(async () => {
   await m.ProductModel.create({ _id: "p-1", name: "Lamp", sku: "L1", barcode: "111", category: "c", purchasePrice: 5, sellingPrice: 10, seq: 3 });
   await m.StockModel.create([{ productId: "p-1", warehouseId: "w-1", quantity: 20, seq: 4 }, { productId: "p-1", warehouseId: "w-2", quantity: 8, seq: 5 }]);
   await m.BillModel.create({ _id: "old-w2", kind: "sale", billNo: "S-WH2-0001", warehouseId: "w-2", lines: [{ productId: "p-1", quantity: 1, unitPrice: 10 }], total: 10, createdBy: owner, clientCreatedAt: 1, seq: 6 });
+  await m.BillModel.create({ _id: "mine-w2", kind: "sale", billNo: "S-WH2-0002", warehouseId: "w-2", lines: [{ productId: "p-1", quantity: 1, unitPrice: 10 }], total: 10, createdBy: clerk, clientCreatedAt: 1, seq: 6 });
   await m.CounterModel.create({ _id: "seq", n: 10 });
 });
 
@@ -102,7 +103,8 @@ run("a new warehouse assignment brings that warehouse's older rows to the device
   await signInAndSync(clerk);
   expect(await db.warehouses.get("w-2")).toBeDefined();
   expect((await db.stock.get(["p-1", "w-2"]))?.quantity).toBe(8);
-  expect(await db.bills.get("old-w2")).toBeDefined();
+  expect(await db.bills.get("mine-w2")).toBeDefined();
+  expect(await db.bills.get("old-w2")).toBeUndefined(); // someone else's sale stays off a salesman's device
 });
 
 run("a promoted salesman gets the cost prices, and renaming a product keeps the server's cost", async () => {

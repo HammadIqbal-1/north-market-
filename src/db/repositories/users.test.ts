@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { db } from "@/db/local-db";
 import { listFailed } from "./outbox";
+import { answersSeenAt, markAnswersSeen } from "./returns";
 import { adoptAccount, cancelInvite, editUser, inviteUser, listInvites, resendInvite } from "./users";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -126,4 +127,29 @@ it("a different person gets a clean device once everything has been sent", async
   await adoptAccount(me("o2"));
   expect(await db.products.count()).toBe(0);
   expect((await db.meta.get("boundUser"))?.value).toBe("o2");
+});
+
+it("a salesman's device from an older build drops colleagues' bills once, keeping their own and anything unsent", async () => {
+  await wipeAll();
+  const clerk = { ...me("c1"), role: "warehouse" as const, warehouseIds: ["w1"] };
+  await adoptAccount(clerk);
+  await db.meta.put({ key: "access", value: "warehouse:w1" }); // the stamp older builds wrote
+  const bill = (id: string, createdBy: string, sync: "synced" | "pending" = "synced") => ({ id, kind: "sale" as const, billNo: id, warehouseId: "w1", lines: [], total: 0, createdBy, clientCreatedAt: 1, sync });
+  const ret = (id: string, billId: string, createdBy: string) => ({ id, returnNo: id, billId, billNo: billId, warehouseId: "w1", lines: [], total: 0, reason: "other" as const, restock: true, createdBy, clientCreatedAt: 1, sync: "synced" as const });
+  await db.bills.bulkAdd([bill("mine", "c1"), bill("theirs", "c2"), bill("unsent", "c2", "pending")]);
+  await db.returns.bulkAdd([ret("admin-on-mine", "mine", "o1"), ret("on-theirs", "theirs", "c2")]);
+  await adoptAccount(clerk);
+  expect((await db.bills.toArray()).map((b) => b.id).sort()).toEqual(["mine", "unsent"]);
+  expect((await db.returns.toArray()).map((r) => r.id)).toEqual(["admin-on-mine"]);
+});
+
+it("what a salesman has read stays read after someone else signs in on the same device and back", async () => {
+  await wipeAll();
+  const clerk = { ...me("c1"), role: "warehouse" as const, warehouseIds: ["w1"] };
+  await adoptAccount(clerk);
+  await markAnswersSeen("c1", 500);
+  await adoptAccount(me("o1"));
+  expect(await answersSeenAt("o1")).toBe(0); // one person's mark is never another's
+  await adoptAccount(clerk);
+  expect(await answersSeenAt("c1")).toBe(500);
 });

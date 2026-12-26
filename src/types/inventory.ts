@@ -90,6 +90,8 @@ export interface Bill {
   /** The temporary label printed while offline, kept after the server gives the official number. */
   clientNo?: string;
   warehouseId: string;
+  /** Sales only, and optional: a walk-in customer need not give one. */
+  customerName?: string;
   lines: BillLine[];
   total: number;
   createdBy: string;
@@ -98,6 +100,11 @@ export interface Bill {
 }
 
 export type ReturnReason = "changed_mind" | "faulty" | "wrong_item" | "other";
+
+/** A salesman's return waits for an admin. */
+export type ReturnStatus = "requested" | "approved" | "rejected";
+/** Only approved returns count in money and stock totals. Returns from before approval existed have no status. */
+export const isApproved = (r: { status?: ReturnStatus }) => (r.status ?? "approved") === "approved";
 
 /** A customer bringing sold items back. `restock: false` records the refund but leaves stock alone (faulty goods). */
 export interface SalesReturn {
@@ -111,6 +118,13 @@ export interface SalesReturn {
   total: number;
   reason: ReturnReason;
   restock: boolean;
+  status?: ReturnStatus;
+  decidedBy?: string;
+  /** Kept with the decision: a salesman's device doesn't hold other people's accounts. */
+  decidedByName?: string;
+  decidedAt?: number;
+  /** What the admin wrote when approving or rejecting; the salesman reads it. */
+  decisionNote?: string;
   createdBy: string;
   clientCreatedAt: number;
   sync: SyncState;
